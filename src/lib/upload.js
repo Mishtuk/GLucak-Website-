@@ -13,8 +13,15 @@ const MAGIC = [Buffer.from([0xff, 0xd8, 0xff]), Buffer.from([0x89, 0x50, 0x4e, 0
 export const hasImageMagic = (b) => Buffer.isBuffer(b)
   && (MAGIC.some((m) => b.subarray(0, m.length).equals(m)) || (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'));
 
-/** WebP buffer, or throws Error('not_image' | 'too_many_pixels'). */
-export async function toWebp(buf) {
+/** WebP buffer, or throws Error('not_image' | 'too_many_pixels'). One conversion at a time: a 40 MP decode needs ~160 MB,
+ *  so parallel uploads or a restore must not stack them on a small instance. */
+let queue = Promise.resolve();
+export function toWebp(buf) {
+  const run = queue.then(() => convert(buf));
+  queue = run.catch(() => {});
+  return run;
+}
+async function convert(buf) {
   if (!hasImageMagic(buf)) throw new Error('not_image');
   const { default: sharp } = await import('sharp'); // lazy: the public site runs even if sharp’s binary is missing
   let meta;

@@ -206,7 +206,7 @@ const rowsOf = (kind, list) => (kind === 'releases' ? releasesNow() : kind === '
 
 /** The signed-in editor, or null. DEV_EDITOR=1 works only off production, on a localhost URL, from this machine. */
 function editor(req, url) {
-  if (env.DEV_EDITOR === '1' && !PROD && ['localhost', '127.0.0.1'].includes(url.hostname) && LOOPBACK.has(req.socket.remoteAddress)) return 'dev';
+  if (env.DEV_EDITOR === '1' && !PROD && env.TRUST_PROXY !== '1' && ['localhost', '127.0.0.1'].includes(url.hostname) && LOOPBACK.has(req.socket.remoteAddress)) return 'dev';
   return verifySession(readCookie(req.headers.cookie), SECRET, EDITORS, Date.now(), SIGNOUTS);
 }
 
