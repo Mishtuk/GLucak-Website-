@@ -9,3 +9,10 @@ Front end:
 - F7 `downloads/` not ignored (nothing tracked); assets 31 MB, docs/review 188 MB tracked; unreleased IDENTITY art tracked.
 
 Tests: CI daily 2026-11-29 failed on test/edit-history.test.js:134 (e.id.toUpperCase() equals e.id when the 8-hex suffix is all digits, ~2% per run: flaky test, server correct). Locally :465 fails only because edit.js is CRLF (passes on CI).
+
+## Loop 3 (headless Chrome measurements, advisor Sonnet) - supersedes F6 above
+- 200% text on Home at 390 (scrollWidth 419): the ONLY culprit is `a.h-go` "Records all videos" (398px, global.css:1351 `.h-go{display:inline-flex}`); `.fit .ln`, `.sl`, `.stub-when`, `.row-date` are fine. Fix: `.h-go{flex-wrap:wrap;max-width:100%}`.
+- Targets under 48px: Home Pre-save 47px, `.map-link` 44px (Home 2, Shows 12), Shows `.h-go` Watch all videos 46.7px, Privacy jump list ~27 links at 35px. Fix: `.map-link` padding-block 10px + margin-block -10px; privacy links min-height 48px inline-flex.
+- Videos title overlap is by design (`.now-showing .v2-vtitle{margin-top:-0.55em}` global.css:1683, poster overlap; still inside the button): no change unless the owner dislikes it.
+- About Photo album is not empty: screenshot artefact of the pinned strip + lazy images far right. No fix.
+- Keyboard at 1280: Tab reaches the skip link before the Spotify player, then 69 presses stay inside the cross-origin embed (likely its long track list, cannot be seen from outside). Check by hand with a real keyboard; consider a skip link after the player too.
