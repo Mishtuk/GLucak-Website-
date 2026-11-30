@@ -15,7 +15,10 @@ const BASE = '/GLucak-Website-/';
 const PORT = 8899;
 // Every built page (a hand list missed /videos/, so its Shop link stayed an empty marker). /edit/ is saved separately below.
 const PAGES = () => ['/', ...readdirSync(join(ROOT, 'dist'), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'edit' && statSync(join(ROOT, 'dist', d.name, 'index.html'), { throwIfNoEntry: false })).map((d) => `/${d.name}/`)];
-const sh = (c) => execSync(c, { cwd: ROOT, stdio: 'inherit' });
+// The job token is read once and taken out of the environment: the build, the server and every other child run without it; only git gets it (below).
+const TOKEN = process.env.GITHUB_TOKEN;
+delete process.env.GITHUB_TOKEN;
+const sh = (c, env = process.env) => execSync(c, { cwd: ROOT, stdio: 'inherit', env });
 
 sh('npm run build');
 rmSync(OUT, { recursive: true, force: true });
@@ -67,15 +70,18 @@ console.log('preview written to .preview/');
 if (process.argv.includes('--publish')) {
   // A normal (fast-forward) push: the new snapshot is committed on top of the existing gh-pages history, never forced.
   const msg = `Preview ${new Date().toISOString().slice(0, 16)}`;
-  // In CI (GITHUB_TOKEN set, contents: write) the clone/push carry the token; locally it uses the stored git credentials as before.
-  const T = process.env.GITHUB_TOKEN, REPO = `https://${T ? 'x-access-token:' + T + '@' : ''}github.com/Mishtuk/GLucak-Website-.git`;
+  // In CI (GITHUB_TOKEN set, contents: write) only the git commands get the token, as an auth header in their own environment: never in the
+  // URL, the command line or an error message (the checkout keeps no credentials, so this header is the only one). Locally git uses the stored credentials as before.
+  const REPO = 'https://github.com/Mishtuk/GLucak-Website-.git';
+  const gitEnv = TOKEN ? { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${TOKEN}`).toString('base64')}` } : process.env;
   const WT = join(ROOT, '.preview-git');
   rmSync(WT, { recursive: true, force: true });
-  const exists = execSync(`git ls-remote --heads ${REPO} gh-pages`, { cwd: ROOT }).toString().trim() !== '';
-  if (exists) sh(`git clone -q --depth 1 --branch gh-pages ${REPO} .preview-git`);
+  const exists = execSync(`git ls-remote --heads ${REPO} gh-pages`, { cwd: ROOT, env: gitEnv }).toString().trim() !== '';
+  if (exists) sh(`git clone -q --depth 1 --branch gh-pages ${REPO} .preview-git`, gitEnv);
   else sh('git init -q -b gh-pages .preview-git');
   for (const n of readdirSync(WT)) if (n !== '.git') rmSync(join(WT, n), { recursive: true, force: true });
   cpSync(OUT, WT, { recursive: true });
-  sh(`git -C .preview-git add -A && git -C .preview-git -c user.name="Alex Mishtuk" -c user.email=113945444+Mishtuk@users.noreply.github.com commit -q --allow-empty -m "${msg}" && git -C .preview-git push -q ${REPO} gh-pages`);
+  sh(`git -C .preview-git add -A && git -C .preview-git -c user.name="Alex Mishtuk" -c user.email=113945444+Mishtuk@users.noreply.github.com commit -q --allow-empty -m "${msg}" && git -C .preview-git push -q ${REPO} gh-pages`, gitEnv);
   console.log(`published: https://mishtuk.github.io${BASE}`);
 }

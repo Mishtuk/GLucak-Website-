@@ -8,6 +8,7 @@
 // sleeve is made from YouTube's thumbnail (fixed host i.ytimg.com, src/lib/sleeve.js) into DATA_DIR/sleeves, served at /media/sleeves/.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { isIPv4, isIPv6 } from 'node:net';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
@@ -137,33 +138,49 @@ function notFound(req, res) {
   send(req, res, 404, TYPES['.html'], body, { 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex', ...SPEC });
 }
 
-/** POST /api/signup. Form or JSON body, max 2 KB. JSON reply for the page's script; 303 back to the form without JS. */
+/** POST /api/signup. Form or JSON body, max 2 KB. JSON reply for the page's script; 303 back to the form without JS.
+ *  The body goes through readBody: past the cap it answers 413 (cut 1 MB past it), a stalled body answers 408 and closes. */
 function handleSignup(req, res) {
-  let raw = '', big = false;
-  req.setEncoding('utf8');
-  req.on('data', (c) => { if (!big) raw += c; if (raw.length > 2048) { big = true; raw = ''; } }); // keep reading, drop the excess, then answer 413
   const finish = async () => {
-    const reply = (status, body) => {
-      if (/json/.test(req.headers.accept ?? '')) return send(req, res, status, 'application/json', Buffer.from(JSON.stringify(body)), { 'Cache-Control': 'no-store' });
-      res.writeHead(303, { ...baseHeaders(req), Location: `/?signup=${body.ok ? 'ok' : 'error'}#join`, 'Cache-Control': 'no-store' });
+    const reply = (status, body, extra = {}) => {
+      if (/json/.test(req.headers.accept ?? '')) return send(req, res, status, 'application/json', Buffer.from(JSON.stringify(body)), { 'Cache-Control': 'no-store', ...extra });
+      res.writeHead(303, { ...baseHeaders(req), Location: `/?signup=${body.ok ? 'ok' : 'error'}#join`, 'Cache-Control': 'no-store', ...extra });
       res.end();
     };
-    if (big) return reply(413, { ok: false });
+    const buf = await readBody(req, 2048);
+    if (buf == null) {
+      if (req.socket.destroyed) return; // cut off or aborted: nobody to answer
+      return req.timedOut ? reply(408, { ok: false }, { Connection: 'close' }) : reply(413, { ok: false });
+    }
+    const raw = buf.toString('utf8');
     let fields = {};
     try { fields = /json/.test(req.headers['content-type'] ?? '') ? JSON.parse(raw || '{}') : Object.fromEntries(new URLSearchParams(raw)); } catch { return reply(400, { ok: false }); }
     if (!fields || typeof fields !== 'object' || Array.isArray(fields)) fields = {}; // valid JSON that isn’t an object (null, [], "x", 5): no email, so 400
     const r = await signup(fields, { ip: clientIp(req), headers: req.headers, host: req.headers.host });
     reply(r.status, r.body);
   };
-  req.on('end', () => finish().catch((e) => fail(req, res, e))); // a throw in here must answer 500, never end the process
+  finish().catch((e) => fail(req, res, e)); // a throw in here must answer 500, never end the process
 }
 
 // X-Forwarded-* only when TRUST_PROXY=1 (behind the host's proxy); otherwise anyone could spoof them.
 // The client IP is the RIGHTMOST X-Forwarded-For entry (the one our proxy added); entries to its left are whatever the
 // client sent. App Service writes "1.2.3.4:port" or "[v6]:port", so the port is stripped.
+// Every limiter keys on this, so it goes through ipKey: an IPv6 client counts as its /64 (one home or phone gets a whole /64).
 export function clientIp(req) {
   const last = env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim();
-  return (last && last.replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^([\d.]+):\d+$/, '$1')) || req.socket.remoteAddress;
+  return ipKey((last && last.replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^([\d.]+):\d+$/, '$1')) || req.socket.remoteAddress);
+}
+/** IPv4 as is; IPv4-mapped IPv6 (::ffff:1.2.3.4) as plain IPv4; any other IPv6 as its /64 ("2001:db8:0:0::/64"). Anything else unchanged. */
+export function ipKey(ip) {
+  if (typeof ip !== 'string') return ip;
+  const a = ip.toLowerCase().replace(/%.*$/, ''); // drop a zone id (fe80::1%eth0)
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(a);
+  if (v4 && isIPv4(v4[1])) return v4[1];
+  if (!isIPv6(a)) return ip;
+  const part = (s) => (s ? s.split(':').flatMap((h) => (h.includes('.') ? ['0', '0'] : [h])) : []); // a dotted tail fills two hextets
+  const [head, tail] = a.split('::');
+  const full = tail === undefined ? part(head) : [...part(head), ...Array(8 - part(head).length - part(tail).length).fill('0'), ...part(tail)];
+  return `${full.slice(0, 4).map((h) => parseInt(h, 16).toString(16)).join(':')}::/64`;
 }
 export const isHttps = (req) => Boolean(req.socket.encrypted) || (env.TRUST_PROXY === '1' && req.headers['x-forwarded-proto'] === 'https');
 

@@ -82,8 +82,8 @@ test('client IP: rightmost X-Forwarded-For (the proxy-added one), port stripped,
   try {
     assert.equal(clientIp(req('6.6.6.6, 1.2.3.4:5678')), '1.2.3.4', 'a fake left entry is ignored');
     assert.equal(clientIp(req('1.2.3.4')), '1.2.3.4');
-    assert.equal(clientIp(req('[2001:db8::1]:443')), '2001:db8::1');
-    assert.equal(clientIp(req('2001:db8::1')), '2001:db8::1');
+    assert.equal(clientIp(req('[2001:db8::1]:443')), '2001:db8:0:0::/64');
+    assert.equal(clientIp(req('2001:db8::1')), '2001:db8:0:0::/64');
     assert.equal(clientIp(req(undefined)), '10.0.0.9');
   } finally { delete process.env.TRUST_PROXY; }
 });
