@@ -1,0 +1,83 @@
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+shots written to V:\GLucakWebsite\docs\review\kit-xref-2026-11-29\shots
+FAIL  http://localhost:8095  8 page(s), 74 problem(s)
+  - /  overflow at 200% text: page is 29px wider than the window at 390
+  - /  focus ring @390: no visible ring on: iframe.player ""
+  - /  keyboard @1280: Tab never reached: a.btn "Play full songs on Spoti"; a.under-link "Apple Music (opens in a "; a.under-link "YouTube (opens in a new "; a.under-link "SoundCloud (opens in a n"; a.btn "Listen to Who I Am (open"; a "Pre-save Welcome Home (o"; a "GLucak, Instagram, Sep 2"; a.cal-link "Add to calendar: Mike's " (+32 more)
+  - /  copy: "!" or emoji in button "02GLucakDuck, Dodge, Jump, Fight!No. 02D" (definition-of-done Slop lint)
+  - /  copy: "!" or emoji in button "07GLucakThank you Riverside!No. 07Thank " (definition-of-done Slop lint)
+  - /  two-column fill @1280: div.wrap has div.v2-side 268px tall beside div.v2-main 384px (70%; needs 70%, or sticky and 40%: fill it, put it inline, or go one column)
+  - /  tap targets @390: under 48px tall or 24px wide (links inside a sentence are exempt, WCAG 2.5.8): a "Skip the Spotify pla" 1.0x1.0; a "Pre-save Welcome Hom" 72.8x47.0; a "544 York Rd (opens i" 87.0x44.0; a "13 E Montgomery Ave " 152.0x44.0
+  - /music/  focus ring @390: no visible ring on: iframe.player ""
+  - /music/  focus ring @1280: no visible ring on: iframe.player ""
+  - /music/  same text repeated in a list: Single, 2026 (x6; say it once at list level)
+  - /music/  tap targets @390: under 48px tall or 24px wide (links inside a sentence are exempt, WCAG 2.5.8): a "Skip the Spotify pla" 1.0x1.0
+  - /shows/  copy: "!" or emoji in button "02GLucakDuck, Dodge, Jump, Fight!No. 02D" (definition-of-done Slop lint)
+  - /shows/  same text repeated in a list: 544 York Rd (opens in a new ta (x4; say it once at list level)
+  - /shows/  same text repeated in a list: 13 E Montgomery Ave (opens in  (x3; say it once at list level)
+  - /shows/  same text repeated in a list: Open mic, 7:00 PM (x8; say it once at list level)
+  - /shows/  same text repeated in a list: Open mic, 8:00 PM (x4; say it once at list level)
+  - /shows/  same text repeated in a list: Mike’s York Road Tavern, Warmi (x3; say it once at list level)
+  - /shows/  same text repeated in a list: Open mic, 1:00 PM (x3; say it once at list level)
+  - /shows/  same text repeated in a list: Puck Live, Doylestown, PA (x3; say it once at list level)
+  - /shows/  same text repeated in a list: 1 Printers Alley (opens in a n (x3; say it once at list level)
+  - /shows/  same text repeated in a list: Open mic, 7:00 PM (x6; say it once at list level)
+  - /shows/  two-column fill @1280: div.shows-grid has div.shows-side 599px tall beside div 2687px (22%; needs 70%, or sticky and 40%: fill it, put it inline, or go one column)
+  - /shows/  tap targets @390: under 48px tall or 24px wide (links inside a sentence are exempt, WCAG 2.5.8): a "544 York Rd (opens i" 87.0x44.0; a "13 E Montgomery Ave " 152.0x44.0; a "239 Columbia Ave (op" 126.6x44.0; a "13 E Montgomery Ave " 152.0x44.0; a "19 N Main St (opens " 89.2x44.0; a "544 York Rd (opens i" 87.0x44.0; a "1 Printers Alley (op" 104.2x44.0; a "544 York Rd (opens i" 87.0x44.0
+  - /videos/  copy: "!" or emoji in button "02GLucakDuck, Dodge, Jump, Fight!No. 02D" (definition-of-done Slop lint)
+  - /videos/  copy: "!" or emoji in button "07GLucakThank you Riverside!No. 07Thank " (definition-of-done Slop lint)
+  - /privacy/  tap targets @390: under 48px tall or 24px wide (links inside a sentence are exempt, WCAG 2.5.8): a "Privacy Policy" 107.6x35.0; a "1. Introduction" 113.9x35.0; a "2. Information We Co" 201.6x35.0; a "3. How We Use Inform" 216.6x35.0; a "4. Disclosure of Inf" 220.8x35.0; a "5. Third-Party Servi" 178.9x35.0; a "6. Cookies and Local" 230.5x35.0; a "7. Data Retention" 134.9x35.0
+  - /edit/  overflow at 200% text: page is 152px wider than the window at 390
+  - /edit/  keyboard @390: Tab never reached: button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit" (+3 more)
+  - /edit/  keyboard @1280: Tab never reached: button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit"; button.ed-btn "Edit" (+3 more)
+  - /edit/  description: meta description missing or empty
+  - /edit/  same text repeated in a list: Mike's York Road Tavern (x4; say it once at list level)
+  - /edit/  same text repeated in a list: Warminster, PA, Open mic (x4; say it once at list level)
+  - /edit/  same text repeated in a list: Upcoming (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Copy this show (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Time (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Open mic (x22; say it once at list level)
+  - /edit/  same text repeated in a list: City (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Street address (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Shown on the show as a map lin (x22; say it once at list level)
+  - /edit/  same text repeated in a list: With (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Another act on the bill (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Link (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Tickets or details page (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Cost (optional) (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Shown after the time, like "Fr (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Delete this show (x22; say it once at list level)
+  - /edit/  same text repeated in a list: Hatboro, PA, Open mic (x3; say it once at list level)
+  - /edit/  same text repeated in a list: Doylestown, PA, Open mic (x6; say it once at list level)
+  - /edit/  same text repeated in a list: Puck Live (x3; say it once at list level)
+  - /edit/  same text repeated in a list: Copy this show (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Time (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Open mic (x11; say it once at list level)
+  - /edit/  same text repeated in a list: City (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Street address (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Shown on the show as a map lin (x11; say it once at list level)
+  - /edit/  same text repeated in a list: With (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Another act on the bill (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Link (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Tickets or details page (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Cost (optional) (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Shown after the time, like "Fr (x11; say it once at list level)
+  - /edit/  same text repeated in a list: Delete this show (x11; say it once at list level)
+  - /edit/  card fill @1280: div.ed-bar 664px wide, content fills 19% (cap it near 60ch or make it an unboxed strip, patterns/page-compositions.md)
+  - /edit/  tap targets @390: under 48px tall or 24px wide (links inside a sentence are exempt, WCAG 2.5.8): a "Download a backup" 145.9x26.0
+  - /edit/  fixed bar covers content @390: div.ed-bar covers "Played"
+  - /edit/  fixed bar covers content @390: div.ed-bar covers "Show 24"
+  - /edit/  fixed bar covers content @390: div.ed-bar covers "Puck Live"
+  - /edit/  fixed bar covers content @390: div.ed-bar covers "Doylestown, PA, Open mic"
+  - /  duplicate heading: "mu ic ri e" also on /music/
+  - /  duplicate heading: "show  live it loud" also on /shows/
+  - /  duplicate heading: "" also on /music/
+  - /music/  duplicate heading: "" also on /shows/
+  - /shows/  duplicate heading: "" also on /videos/
+  - /about/  duplicate heading: "book glucak" also on /shows/
