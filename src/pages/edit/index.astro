@@ -15,6 +15,7 @@ const eraCss = Object.entries(era.colors).filter(([, v]) => HEX.test(v)).map(([k
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="GLucak edit screen." />
     <title>Edit the site | GLucak</title>
     <link rel="icon" href="data:," />
     <style set:html={`html:root{${eraCss}}`}></style>
@@ -483,7 +484,7 @@ html[data-admin][data-scheme='light'] {
 #panel-bio .ed-field textarea { width: 100%; }
 #panel-bio .ed-history { margin: var(--s6) 0 0; }
 .ed-backup { gap: 0; margin-top: var(--s6); padding: var(--s6) 0 var(--s8); }
-.ed-backup .ed-plain { min-height: 0; font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--n8); }
+.ed-backup .ed-plain { min-height: 0; padding-block: 11px; margin-block: -11px; font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--n8); }
 .ed-backup .ed-hint { margin-top: var(--s1); }
 .ed-backup .ed-msg:empty { display: none; }
 @media (max-width: 899px), (max-height: 35rem) {
@@ -533,6 +534,16 @@ html[data-admin][data-scheme='light'] {
 .ed-row { scroll-margin-top: 5rem; }
 .ed-row-head:has(.ed-row-date) { grid-template-columns: 8rem minmax(0, 1fr) auto; }
 .ed-row-head > .ed-edit { border: 1px solid var(--n6); }
+/* Mobile M1 (2026-11-29, mobile-audit.md): room under the sticky Save bar, show rows that fit at 390 and at 200% text. */
+html[data-admin] { --ed-bar-h: calc(48px + 2.5rem + env(safe-area-inset-bottom)); } /* the bar's height (80px; 112px at 200% text) with a little to spare */
+@media (max-width: 899px), (max-height: 35rem) {
+  .ed-panel:not([hidden]) { padding-bottom: calc(var(--ed-bar-h) + 1rem); }
+}
+@media (max-width: 30rem) {
+  .ed-row-head:has(.ed-row-date) { grid-template-columns: 6.25rem minmax(0, 1fr) auto; column-gap: var(--s3); } /* a narrower date column (8rem before), still one aligned column */
+  .ed-row-head:has(.ed-row-date) .ed-row-title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; } /* the venue name wraps, never cut */
+}
+@container (width < 19rem) { .ed-row-head:has(.ed-row-date) { grid-template-columns: minmax(0, 1fr); } .ed-row-head:has(.ed-row-date) > .ed-edit { grid-column: 1; grid-row: auto; } } /* 320px phones and 200% text: the show row stacks (the 17rem stack rule above lost to the date-column rules and never ran for shows) */
         </style>
   </body>
 </html>

@@ -444,7 +444,7 @@ html[data-shows='none'] .quote-live { display: none; }
 .row-place { font-weight: 700; overflow-wrap: anywhere; }
 .row-kind { color: var(--muted); font-size: var(--step--1); overflow-wrap: anywhere; }
 .addr-line { display: block; font-weight: 400; font-size: var(--step--1); }
-.map-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.map-link { display: inline-flex; align-items: center; min-height: 48px; margin-block: -2px; color: inherit; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .row-soon { color: var(--text); font-weight: 700; }
 .poster .row-soon { color: inherit; }
 .row-date { white-space: nowrap; }
@@ -1347,8 +1347,8 @@ html[data-header='solid'] .site-header { background: var(--bg) var(--texture) !i
   .vids > .spine { container-type: inline-size; }
   .phrase-watch { font-size: calc(100cqi / var(--w-watch)); } /* fills the 5fr column: 149px tall at 1280 */
 }
-/* The Watch heading links to /videos/ (Home h3, Shows h2): 0px added (measured); a 47px tap box, padding cancelled by margin. */
-.h-go { display: inline-flex; align-items: center; gap: 0.4rem; padding-block: 10px; margin-block: -10px; text-decoration: none; color: inherit; }
+/* The Watch heading links to /videos/ (Home h3, Shows h2): 0px added (measured); a 48px+ tap box, padding cancelled by margin. */
+.h-go { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; padding-block: 12px; margin-block: -12px; text-decoration: none; color: inherit; }
 @media (hover: hover) { .h-go:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; } }
 /* Menu sheet: with Videos + Shop at 200% text the last link ends at 624px, below a 568px screen. It scrolls, not cuts off. */
 .sheet { max-height: calc(100dvh - var(--header-h) - var(--bar-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }
@@ -1412,7 +1412,7 @@ li[id^='s-']:target { outline: 3px solid var(--text); outline-offset: 2px; } /* 
 /* ---------- 28j. Placement for the new lines (sound, next release, Shows intro) ---------- */
 .sound { max-width: 30rem; margin-top: var(--space-xs); font-size: var(--step-0); font-weight: 700; color: var(--text); }
 .next-rel { font-size: var(--step-0); font-weight: 700; }
-.next-rel a { display: inline-block; padding-block: 10px; margin-block: -10px; text-underline-offset: 3px; } /* the .h-go tap trick: a 44-48px target at no height */
+.next-rel a { display: inline-block; padding-block: 12px; margin-block: -12px; text-underline-offset: 3px; } /* the .h-go tap trick: a 48px+ target at no height */
 .shows-intro { max-width: 34rem; margin-bottom: var(--space-s); }
 
 /* ---------- DESIGN 29. One photo language (OV6): About's header photo and the Photos gallery. Static: no transition,
@@ -1649,10 +1649,10 @@ html[data-palette='poster'] .band-live.edge-angle { background-color: color-mix(
   linear-gradient(to bottom, transparent 55%, var(--bg)); } }
 .hero.film-on .name-row { text-shadow: 0.035em 0.035em 0 var(--accent); } /* the name stands off the film */
 .hero.film-on .slogan { text-shadow: 0 0.08em 0 var(--bg); }
-.film-btn { position: absolute; z-index: 3; right: var(--gutter); bottom: calc(var(--tab-h) + 1rem); min-height: 2.25rem; padding: 0.3rem 0.8rem;
+.film-btn { position: absolute; z-index: 3; right: var(--gutter); bottom: calc(var(--tab-h) + 1rem); min-height: 3rem; padding: 0.3rem 0.8rem;
   font: inherit; font-size: var(--step--1); color: var(--text); background: color-mix(in srgb, var(--bg) 75%, transparent); border: 1px solid var(--line); cursor: pointer; }
 .film-btn[hidden] { display: none; }
-@media (max-width: 899px) { .film-btn { bottom: auto; top: calc(var(--strip) - 2.5rem); } }
+@media (max-width: 899px) { .film-btn { bottom: auto; top: calc(var(--strip) - 3.25rem); } }
 /* The light palette (Gig Poster): inks flip. Video multiplies onto the paper (white -> --bg), lighten lifts black to a mid ink. */
 html[data-palette='poster'] .hero-film { --film-ink: color-mix(in srgb, var(--text) 42%, var(--bg)); background: var(--bg); }
 html[data-palette='poster'] .hero-film::before { background: var(--film-ink); }
@@ -1775,3 +1775,14 @@ html[data-palette='poster'] .rec { --ink-dark: color-mix(in srgb, var(--text) 80
 /* W1: a full show with no art (every full show after the first) takes the whole card, not the 45% left over for a photo it does not have. */
 .poster:not(.is-plain):not(:has(> picture)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'date' 'place' 'meta' 'btn'; }
 @container (min-width: 37rem) { .poster:not(.is-plain):not(:has(> picture)) { grid-template-areas: 'date' 'cal' 'place' 'meta' 'btn'; } }
+/* ---------- Mobile M1 (2026-11-29, docs/review/kit-xref-2026-11-29/mobile-audit.md): tap sizes, short landscape, small fixes ---------- */
+@media (max-width: 699px), (pointer: coarse) { .legal-toc a { display: inline-flex; align-items: center; min-height: 48px; padding-block: 0; } } /* 24+ jump links: 48px each on touch (desktop mouse keeps 35px) */
+@media (max-width: 699px) { .shop-title { margin-bottom: var(--space-xs); } } /* MERCH sat flush on its intro line */
+.nb { display: inline-block; } /* "Site by Mishtuk Web Design" moves as one piece (it still wraps inside itself if the line is narrower than the phrase, as at 200% text) */
+.stub-place, .stub-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; } /* the venue line gets 2 lines before it is cut */
+/* Phone on its side (844x390): the 11vw strip, the full-width name (220px) and the slogan (145px) left only the header and GLUCAK on the first screen. Back to the phone strip, and the name + slogan share 85vh of width, so Listen is on screen. Portrait and mouse desktops are untouched; large phones (932x430, 915x412) join through hover:none + pointer:coarse. */
+@media (max-height: 500px) and (orientation: landscape) and ((max-width: 899px) or ((hover: none) and (pointer: coarse))) {
+  :root, html[data-header='solid']:root { --strip: calc(var(--header-h) + 1.75rem); }
+  .hero-inner .name, .hero-inner .slogan { max-width: min(100%, 85vh); }
+  .film-btn { top: calc(var(--header-h) + 0.5rem); bottom: auto; } /* the Pause button sits under the header, not behind it */
+}
