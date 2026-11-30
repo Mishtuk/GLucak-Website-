@@ -7,3 +7,18 @@ dist
 .preview
 .preview-git
 .env.local
+# From the Base kit templates/gitignore (2026-11-29)
+downloads/
+.env.*
+!.env.example
+*.pem
+*.key
+.cache/
+.work/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+docs/review/kit-xref-2026-11-29/shots/

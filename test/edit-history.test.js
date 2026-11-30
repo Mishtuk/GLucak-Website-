@@ -131,7 +131,7 @@ test('unknown kind or id, ../, absolute and encoded paths, other methods: 404 (s
     assert.ok([404, 405].includes(r.status) && !r.body.entries, `${p} -> ${r.status}`);
   }
   for (const p of ['/edit/api/historyFOO/shows/' + e.id, '/edit/api/history_/shows/' + e.id, '/edit/api/historyshows/' + e.id]) assert.equal((await post(p, { version: await ver('shows') }, { cookie })).status, 404, p);
-  for (const id of [gone, '..', '../shows', '..%2f..%2fshows.json', '%2e%2e%2f', '/etc/passwd', 'C:\\Windows\\win.ini', '..\\..\\x', `${e.id}.json`, `${e.id}/x`, `${e.id}%00`, e.id.toUpperCase(), 'x'.repeat(5000), `${FAKE}x`]) {
+  for (const id of [gone, '..', '../shows', '..%2f..%2fshows.json', '%2e%2e%2f', '/etc/passwd', 'C:\\Windows\\win.ini', '..\\..\\x', `${e.id}.json`, `${e.id}/x`, `${e.id}%00`, ...(e.id.toUpperCase() === e.id ? [] : [e.id.toUpperCase()]), 'x'.repeat(5000), `${FAKE}x`]) {
     const r = await post(`/edit/api/history/shows/${id}`, { version: await ver('shows') }, { cookie });
     assert.equal(r.status, 404, `${id.slice(0, 40)} -> ${r.status}`);
   }
@@ -372,7 +372,7 @@ test('rate limit: Go back is capped per editor (429), then lifts', async () => {
 });
 
 // ---- the page: markup, and the client's draft handling (pure part of edit.js run on its own) ----
-const src = (f) => readFileSync(fileURLToPath(new URL(`../${f}`, import.meta.url)), 'utf8');
+const src = (f) => readFileSync(fileURLToPath(new URL(`../${f}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n'); // CRLF checkouts on Windows
 const js = src('public/js/edit.js'), page = src('src/pages/edit/index.astro');
 
 test('31f: every tab has a History fold (the Played fold look) before its save bar; no confirm(), no innerHTML', () => {
