@@ -48,7 +48,7 @@ Where a product has no roles, use a shared-vault login plus 2FA recovery codes h
 - [ ] Host (Render, or the chosen one): owner as admin; note who pays. By Nov 22. Owner.
 - [ ] GitHub: repo stays under Mishtuk; add the deploy-hook secret for the daily rebuild. By Dec 6. Owner.
 - [ ] Kit: Gabe creates it, owner added as manager; one Form created; API key and form id stored in the password manager. By Dec 21. Gabe + Owner.
-- [ ] Google account Gabe controls, for Search Console (verify glucak.com). By Jan 4. Gabe.
+- [ ] Google account Gabe controls, for Search Console (verify glucak.com) with Alex added as a Full user, plus Bing Webmaster Tools imported from it. By Jan 4. Gabe + Owner. Steps: `runbook.md` section 11.
 - [ ] UptimeRobot free plan, email alerts to the owner. By Jan 4. Owner.
 - [ ] Fourthwall: only when the shop opens (spring). Gabe sets up Stripe Connect in his own name. Gabe.
 - [ ] One private list of who owns and who pays for each, with renewal dates in the owner's calendar (domain, host, Kit). Owner.
@@ -73,7 +73,7 @@ Desktop = `server.js`, `src/`, builds and Chrome. Laptop = design, copy, review.
 - [ ] Booking chips: swap the placeholder for gabriel@glucak.com once the mailbox exists. Desktop.
 - [ ] `/shop/` noindex and not linked while `SHOP_ENABLED` is off; sitemap lists no `/shop/`. Desktop.
 - [ ] Daily rebuild workflow (`.github/workflows/`) with the deploy-hook secret. Coder (Desktop).
-- [ ] Off-server weekly backup job, or a written manual routine using `tools/backup.mjs export`. Coder (Desktop) + Owner.
+- [ ] Off-server weekly backup job, or a written manual routine using `tools/backup.mjs export`. Coder (Desktop) + Owner. **After host decision.**
 - [ ] Share images per page (`node tools/og.mjs`, 1200x630) regenerated after the final era and photos. Desktop.
 - [ ] Flash and motion audit on every page and any hosted clip (PEAT or a frame check); `prefers-reduced-motion` honored. Boss.
 - [ ] Final boss review at 390 and 1280 on every launch page, plus the injection checks. Laptop boss.
@@ -96,14 +96,17 @@ Desktop = `server.js`, `src/`, builds and Chrome. Laptop = design, copy, review.
 - [ ] Kit end to end with a real address: confirmation email arrives (not in spam), click it, subscriber turns active; duplicate and bad address; honeypot; rate limit. Owner + Gabe.
 - [ ] Gabe's first sign-in on his phone: add a test show, see it on the public site with no rebuild, delete it, sign out; wrong-password limit works. Gabe + Owner.
 - [ ] Mail: a test to gabriel@glucak.com arrives; SPF, DKIM, DMARC pass (Gmail "Show original"). Owner.
-- [ ] **Backup + restore drill:** `node tools/backup.mjs export`, point a scratch `DATA_DIR` (or a wiped test disk) at nothing, restore with the dry run then `--yes`, confirm shows, products and photos are back. Owner or Desktop.
+- [ ] (**after host decision**) **Backup + restore drill:** `node tools/backup.mjs export`, point a scratch `DATA_DIR` (or a wiped test disk) at nothing, restore with the dry run then `--yes`, confirm shows, products and photos are back. Owner or Desktop.
 - [ ] Daily rebuild ran once by hand and once on its own schedule. Desktop / Owner.
-- [ ] Uptime monitor alerts (stop the service once on the test URL and watch for the email). Owner.
+- [ ] (**after host decision**) Uptime monitor alerts (stop the service once on the test URL and watch for the email). Owner.
 - [ ] Rollback rehearsed: found the host's "roll back to previous deploy" and wrote down the old DNS values. Owner.
 - [ ] `npm test` green on the commit being launched. Desktop.
-- [ ] `npm audit --omit=dev` shows 0 vulnerabilities on the launch commit; Dependabot on, or a monthly calendar reminder to update astro and sharp. Desktop + Owner.
+- [ ] `npm ci && npm run build` from a clean checkout of the launch commit succeeds (use the lockfile install only; never deploy `dist/` alone, `runbook.md` section 1). `npm audit --omit=dev` shows 0 vulnerabilities on the launch commit (plain `npm audit` may list 4 moderate build-time svgo/css-what findings: note them); Dependabot on, or a monthly calendar reminder to update astro and sharp. Desktop + Owner.
 - [ ] **Host env check** (dashboard, values never pasted anywhere): `TRUST_PROXY=1`, `NODE_ENV=production`, `SESSION_SECRET` 32+ random characters, `EDITOR_USERS`, `KIT_API_KEY` + `KIT_FORM_ID` set, `DEV_EDITOR` unset. Without `TRUST_PROXY` all visitors share one sign-up limit and there is no HSTS. Owner + Desktop.
-- [ ] **Headers on the live site:** `curl -sI https://glucak.com/` shows HSTS, CSP, X-Content-Type-Options, X-Frame-Options and Referrer-Policy; `http://` redirects to `https://`. Owner / Desktop.
+- [ ] **Redirects before HSTS:** `curl -I` on `http://glucak.com/`, `http://www.glucak.com/`, `https://glucak.com/`, `https://www.glucak.com/`: each is one `301` to `https://glucak.com/` or a `200` there. Owner / Desktop.
+- [ ] **Headers on the live site:** `curl -sI https://glucak.com/` shows HSTS, CSP, X-Content-Type-Options, X-Frame-Options and Referrer-Policy. Owner / Desktop.
+- [ ] **DNS security:** a CAA record for the host's CA; DNSSEC on at Cloudflare and the DS record at the registrar. Owner.
+- [ ] **Search tools** ready to run on launch day (`runbook.md` section 11): Search Console Domain property verified by TXT, Bing imported. Gabe + Owner.
 - [ ] **Rate-limit smoke test:** six sign-ups from one phone give 429 on the sixth; a phone on another network still succeeds. Owner.
 
 ## 6. Launch day (Mon Jan 11, 2027, on the owner's go)
@@ -111,19 +114,21 @@ Do not announce until every box in section 5 is ticked. Steps are in `runbook.md
 - [ ] Go from the owner; Gabe told. Owner.
 - [ ] Final deploy of the approved commit; smoke test passes (runbook section 7). Desktop / Owner.
 - [ ] DNS has pointed since about Jan 4; confirm apex and `www` both resolve, one canonical, HTTPS, HSTS. Owner.
-- [ ] `robots.txt` and `sitemap.xml` reachable; submit the sitemap in Search Console. Gabe / Owner.
-- [ ] Uptime monitor green. Owner.
+- [ ] `robots.txt` and `sitemap.xml` reachable; submit the sitemap, request indexing on 6 pages, Test live URL on `/shows/`, Rich Results Test on `/` and `/shows/` (`runbook.md` section 11). Gabe / Owner.
+- [ ] `tools/check-site.mjs --live` on the real domain exits 0. Desktop.
+- [ ] Uptime monitor green (**after host decision**). Owner.
 - [ ] Post on board #1 and update HANDOFF.md. Laptop / Desktop.
 - [ ] Gabe announces (Instagram bio link, one post). Keep a Kit-hosted form link handy as a fallback. Gabe.
 - [ ] Owner stays reachable for the first hours. Owner.
 
 ## 7. First week
-- [ ] Days 1-3: read host logs and the uptime history; check `/edit/` still signs in; sign-ups reach Kit. Owner.
+- [ ] (**after host decision**) Days 1-3: read host logs and the uptime history; check `/edit/` still signs in; sign-ups reach Kit. Owner.
 - [ ] Day 1: Gabe adds or confirms a real show himself. Gabe.
-- [ ] Day 3: take a manual backup export and store it off the server. Owner.
+- [ ] (**after host decision**) Day 3: take a manual backup export and store it off the server. Owner.
 - [ ] Day 3: confirm the daily rebuild ran on its own (IDENTITY days-to-go changed). Desktop.
 - [ ] Day 7: fix list from real use (sign-up rate, phone problems, Gabe's feedback). Boss.
 - [ ] When Gabe sends it: swap in the new bio (a content swap; it never held launch). Laptop copy.
 - [ ] After a few clean weeks: move DMARC from `p=none` to `p=quarantine`. Owner.
 - [ ] Put secret rotation (yearly, or on a lost laptop) and the domain, host and Kit renewals in the owner's calendar. Owner.
 - [ ] Next: Videos, Photos, Contact / Booking pages, then the shop (Fourthwall answer first). Boss.
+- [ ] Day 28: Search Console review (indexed pages, queries, Events); write the result in `HANDOFF.md`. Owner.

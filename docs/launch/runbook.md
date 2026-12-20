@@ -8,7 +8,8 @@ another host, swap only that section. Sections 1, 2 and 4-10 are host-neutral. C
 vendor's own page on the day. **No secrets go in this file.** Keep them in the host dashboard and the password manager.
 
 ## 1. What the site needs
-- Node >= 22.23.4. Build: `npm install && npm run build` (Astro, plus `sharp`, a native module). Start: `node server.js`.
+- Node >= 22.23.4. Build: `npm ci && npm run build` (Astro, plus `sharp`, a native module; `npm ci` installs exactly what `package-lock.json` pins). Start: `node server.js`.
+- **Never deploy `dist/` alone to a static host.** Its event markers are empty (0 rows on `/shows/`); the 17 shows reach visitors and Googlebot only through `server.js`.
 - One process and one persistent disk. It must not run as several copies (file writes and rate limits are in memory).
 - Outbound HTTPS to `api.kit.com`.
 - The build output (`dist/`) lives in the app folder; the live data lives in `DATA_DIR`. A redeploy rebuilds `dist/` and leaves `DATA_DIR` alone.
@@ -44,8 +45,8 @@ From the repo folder:
 
     node tools/hash-password.mjs
 
-It asks for the password (typing is hidden and never lands in shell history) and prints a hash. Gabe should choose his own password
-(the tool refuses weak ones and says why). Then set `EDITOR_USERS` to `gabe:<the hash>`. Do not use `echo 'pw' | ...` or pass the
+It asks for the password (typing is hidden and never lands in shell history) and prints a hash. Alex generates Gabe's password with this tool
+(it refuses weak ones and says why), stores it in the shared password manager, and hands it to Gabe in person; Gabe changes it later by asking Alex for a new hash. Then set `EDITOR_USERS` to `gabe:<the hash>`. Do not use `echo 'pw' | ...` or pass the
 password as an argument; both put it in shell history. A password manager's CLI can pipe into the tool instead. To change a password,
 make a new hash and replace it in the env var; his old sessions end at once. New hashes use the stronger scrypt setting (`s2.` prefix); an old-style hash keeps working until you remake it.
 
@@ -55,7 +56,7 @@ Free web services sleep and cannot have a disk, so use a paid one.
 
 1. Create a Render account (in Gabe's name, owner as a team member where roles exist). Connect the GitHub repo `Mishtuk/GLucak-Website-`.
 2. New > **Web Service**. Runtime Node. Region near New York. Instance type **Starter**. **One instance only.**
-3. Build command: `npm install && npm run build`. Start command: `node server.js`.
+3. Build command: `npm ci && npm run build`. Start command: `node server.js`.
 4. Node version: the repo's `engines` asks for >= 22.23.4 (Astro 7.4.12). If Render picks a lower one, set the `NODE_VERSION` env var to `22.23.4` or newer (a 22.x or 24.x release) (**verify** the current setting name in Render's docs).
 5. Add a **Disk**: 1 GB, mount path `/var/data`. Set `DATA_DIR=/var/data`. (Adding a disk disables zero-downtime deploys: expect a few seconds down per deploy.)
 6. Add the env vars from section 2.
@@ -91,15 +92,17 @@ Check mail with a test send to a Gmail and an Outlook inbox; in Gmail use "Show 
 2. Env vars as in section 2; `SHOP_ENABLED` unset; `DEV_EDITOR` unset.
 3. TTL lowered a day ahead (section 4).
 4. Old DNS values written down (export the zone or screenshot it). Keep the old site, if any, up for a week.
-5. A fresh backup taken and stored off the server (section 10).
-6. Uptime monitor created (UptimeRobot free: 5-minute checks, email alerts, **unverified** current limits) on `https://glucak.com/`.
-7. Search Console: Gabe's Google account verifies glucak.com (DNS TXT record) so the sitemap can go in.
+5. A fresh backup taken and stored off the server (section 10). **After host decision.**
+6. Uptime monitor created (UptimeRobot free: 5-minute checks, email alerts, **unverified** current limits) on `https://glucak.com/`. **After host decision.**
+7. Search Console: Gabe's Google account verifies glucak.com (DNS TXT record) so the sitemap can go in (section 11).
+8. `npm audit` on the exact commit to ship (the 4 moderate findings are build-time only, via svgo/css-what); note the result in `HANDOFF.md`.
+9. DNS security: a CAA record naming the CA the host uses (`letsencrypt.org` on Render, **verify**), and DNSSEC on at Cloudflare with the DS record added at the registrar (a Cloudflare Registrar domain does it in one click).
 
 ## 6. Cutover
 1. Add or change the apex and `www` records to the host's values (section 4). Do mail records the same day if not already in.
 2. In the host, check both names show as verified and the certificate is issued.
 3. Wait for DNS: `nslookup glucak.com` and `nslookup www.glucak.com` should return the host. With a 300 s TTL it takes minutes.
-4. Open `http://glucak.com` (redirects to HTTPS), `https://glucak.com`, `https://www.glucak.com`: all end on one canonical address. Check the response has `Strict-Transport-Security`.
+4. **Before HSTS counts on anything**, run all four and read the status line: `curl -I http://glucak.com/`, `curl -I http://www.glucak.com/`, `curl -I https://glucak.com/`, `curl -I https://www.glucak.com/`. Each must be a single `301` to `https://glucak.com/` (apex is canonical) or a `200` there, never a loop or a different host. Then check the HTTPS reply has `Strict-Transport-Security`.
 5. Run the smoke test (section 7) on the real domain.
 6. Only then tell Gabe and announce. Raise the TTL back to 3600 or higher after a stable day.
 
@@ -115,7 +118,9 @@ Check mail with a test send to a Gmail and an Outlook inbox; in Gmail use "Show 
 - [ ] **Sign-up with Kit:** on Home use the sign-up form with a real address you own: the page says to check the inbox, the confirmation email arrives (not in spam), clicking it makes the subscriber active in Kit. Then try a duplicate and a bad address. The honeypot field stays empty. If it fails, check `KIT_API_KEY`, `KIT_FORM_ID` and the host logs; the single-add endpoint path in `src/lib/signup.js` may need the by-id form (see the checklist).
 - [ ] Download a backup from `/edit/` ("Download a backup") and open the JSON: shows, products and uploads present.
 - [ ] Share-card: paste the Home URL into the Facebook Sharing Debugger and a phone chat; title, description and image show.
-- [ ] Uptime monitor green.
+- [ ] Uptime monitor green (**after host decision**).
+- [ ] `tools/check-site.mjs` (the kit's checker) run with `--live` on `https://glucak.com/` exits 0.
+- [ ] Cloudflare > Security > Events (if the proxy is on): no challenge or block for Googlebot. Search Console URL Inspection > Test live URL (section 11) is the proof.
 
 ## 8. Rollback
 Pick the smallest fix first.
@@ -142,8 +147,18 @@ Run on the server's shell (Render: the web service's Shell tab), with the same e
 **Rehearse this once before launch** against a scratch `DATA_DIR` (checklist section 5).
 
 ## 10. Backups and upkeep
-- **Off-server backup:** weekly (and before any big change), `node tools/backup.mjs export`, or Gabe's download from `/edit/`, copied to a place the owner and Gabe can both read. Host snapshots are not enough (7 days, host-local, a restore wipes later changes). A scheduled job to automate this is a Coder item.
+- **Off-server backup (after host decision):** weekly (and before any big change), `node tools/backup.mjs export`, or Gabe's download from `/edit/`, copied to a place the owner and Gabe can both read. Host snapshots are not enough (7 days, host-local, a restore wipes later changes). A scheduled job to automate this is a Coder item.
 - **Daily rebuild:** the GitHub Actions workflow in section 3, step 10. Check it ran after launch; if it fails the site still serves, but days-to-go and release flips go stale.
 - **Rotate secrets:** `SESSION_SECRET` yearly or on a lost laptop; `EDITOR_USERS` when Gabe changes his password; `KIT_API_KEY` in Kit if it ever shows up in a screenshot or chat. Update the host env var and restart.
 - **Renewals** in the owner's calendar: domain, host card, Kit.
-- **Logs:** the host's log view. The code must not log emails or hashes; if you see either, treat it as a bug and tell the Desktop.
+- **Logs (after host decision):** the host's log view. The code must not log emails or hashes; if you see either, treat it as a bug and tell the Desktop.
+
+## 11. Search and indexing (accounts in Gabe's name, Alex added as a user)
+Do these the day the domain resolves, in order. Nothing here goes in the repo; no tag is added to the site (the CSP and the Privacy page forbid one).
+- [ ] **Search Console:** Gabe signs in to `search.google.com/search-console` with his Google account, adds a **Domain** property `glucak.com`, adds the TXT record at Cloudflare DNS (host `@`), clicks Verify, and never removes the record. Settings > Users and permissions: add Alex as **Full** user.
+- [ ] **Sitemap:** Sitemaps > submit `https://glucak.com/sitemap.xml`; status Success.
+- [ ] **Request indexing** (URL Inspection) for `/`, `/music/`, `/shows/`, `/videos/`, `/about/`, `/privacy/`.
+- [ ] **Test live URL** on `https://glucak.com/shows/` > View tested page > HTML: the 17 shows are in it. Also shows Googlebot is not challenged or blocked.
+- [ ] **Rich Results Test** (`search.google.com/test/rich-results`) on `https://glucak.com/` and `https://glucak.com/shows/`: the Event items are valid.
+- [ ] **Bing Webmaster Tools:** Gabe signs in, Import from Google Search Console, add Alex as a user, submit the sitemap by hand.
+- [ ] **28 days after launch:** Alex reviews Search Console (Pages: indexed count, Performance: queries, Enhancements: Events) and writes the result in `HANDOFF.md`.
