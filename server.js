@@ -6,9 +6,11 @@
 // GET /edit/api/history/<kind> and POST /edit/api/history/<kind>/<id> for the last 10 saves of a tab (src/lib/history.js). Node 22+ built-ins, plus sharp for uploads.
 // A3: /edit/api/videos (src/lib/videos.js); the Records block and Now showing are filled per visit at the <!--gl:records--> markers, and a new video's
 // sleeve is made from YouTube's thumbnail (fixed host i.ytimg.com, src/lib/sleeve.js) into DATA_DIR/sleeves, served at /media/sleeves/.
+// Over the kit size limit on purpose: the whole request path reads top to bottom in one file; split it after launch.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { isIPv4, isIPv6 } from 'node:net';
+import { pipeline } from 'node:stream';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
@@ -36,7 +38,7 @@ const SITE = env.SITE_FILE || join(ROOT, 'src/data/site.json'); // the shipped b
 const PRODUCTS = env.PRODUCTS_FILE || join(ROOT, 'src/data/products.json'); // the shipped SAMPLE products
 const VIDEOS = env.VIDEOS_FILE || join(ROOT, 'src/data/videos.json'); // the shipped videos (each ticked noFlash, with its sleeve layout and print look)
 const PORT = Number(env.PORT) || 8080;
-const PROD = env.NODE_ENV === 'production' || Boolean(env.WEBSITE_SITE_NAME); // App Service sets WEBSITE_SITE_NAME
+const PROD = env.NODE_ENV === 'production' || Boolean(env.WEBSITE_SITE_NAME || env.RENDER || env.K_SERVICE); // each host sets its own: App Service WEBSITE_SITE_NAME, Render RENDER, Cloud Run K_SERVICE
 // Gabe's saved shows live here, outside the build; DATA/shows.json wins over the shipped SHOWS file. Same for
 // products.json; uploaded product images live in DATA/uploads.
 const DATA = env.DATA_DIR || join(ROOT, '.data');
@@ -51,6 +53,7 @@ const SECRET = env.SESSION_SECRET?.length >= 32 ? env.SESSION_SECRET : PROD ? nu
 if (!SECRET) console.error('Edit screen off: set SESSION_SECRET (32+ characters) to turn it on.');
 if (PROD && !env.DATA_DIR) console.error('WARNING: DATA_DIR is not set; the saved shows and uploads live inside the app and are lost on redeploy. Set it to the persistent disk path.');
 if (PROD && env.TRUST_PROXY !== '1') console.error('WARNING: TRUST_PROXY is not 1; behind the host proxy, rate limits see one IP and cookies/HSTS may not see HTTPS. Set TRUST_PROXY=1.');
+if (PROD && !(env.KIT_API_KEY && /^\d+$/.test(env.KIT_FORM_ID ?? ''))) console.error('WARNING: KIT_API_KEY or KIT_FORM_ID is not set; the email sign-up answers 503 until both are.');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml',
@@ -59,7 +62,7 @@ const TEXT = /^(text\/|application\/(json|xml|manifest)|image\/svg)/;
 
 // Astro inlines the stylesheet (style-src 'unsafe-inline'); no inline scripts, so script-src is 'self' only.
 // Spotify and YouTube players are the only frames allowed; nothing may frame us and no <base> is used (ASVS 5.0 3.4.3, 3.4.6).
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; " +
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
   "connect-src 'self'; frame-src https://open.spotify.com https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 
 function baseHeaders(req) {
@@ -500,13 +503,16 @@ function handle(req, res) {
       const size = st.size, a = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]), b = m[1] === '' || m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
       if (a > b || a >= size) { res.writeHead(416, { ...baseHeaders(req), 'Content-Range': `bytes */${size}` }); return res.end(); }
       res.writeHead(206, { ...baseHeaders(req), ...cache, 'Content-Type': type, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 });
-      return req.method === 'HEAD' ? res.end() : createReadStream(file, { start: a, end: b }).pipe(res);
+      return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file, { start: a, end: b }), res, () => {}); // pipeline closes the file when the client leaves (plain stream piping leaked one handle per aborted request)
     }
+    res.writeHead(200, { ...baseHeaders(req), ...cache, 'Content-Type': type, 'Content-Length': st.size });
+    return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file), res, () => {}); // streamed, not read whole into memory
   }
   send(req, res, 200, type, readFileSync(file), cache);
 }
 
 export const server = createServer((req, res) => { try { handle(req, res); } catch (e) { fail(req, res, e); } });
+server.timeout = 120000; // idle socket timer (resets on every byte): a client that stops reading is dropped; a slow but moving upload is not
 server.requestTimeout = 120000; server.headersTimeout = 20000; server.keepAliveTimeout = 5000; // slowloris: headers 20 s + body idle 10 s; 120 s total so a 5 MB photo on slow phone data (~0.5 Mbps) still fits
 // Tests import this file without listening; `node server.js` listens.
 if (process.argv[1] && import.meta.filename === process.argv[1]) {

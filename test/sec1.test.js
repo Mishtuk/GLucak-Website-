@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect } from 'node:net';
+import { spawn } from 'node:child_process';
 
 const dir = mkdtempSync(join(tmpdir(), 'gl-sec1-'));
 writeFileSync(join(dir, 'index.html'), '<!doctype html><title>t</title>');
@@ -73,4 +74,44 @@ test('a stalled body gets 408 with the full headers, not a hang', async () => {
 
 test('server timeouts are set', () => {
   assert.ok(server.requestTimeout > 0 && server.headersTimeout > 0 && server.headersTimeout <= server.requestTimeout);
+  assert.ok(server.timeout > 0, 'a client that stops reading is dropped (the idle timer, see static-stream.test.js)');
 });
+
+// Round R1 (X8): a bad path gets a plain 400 or 404 with the full headers, and the server answers the next request.
+test('%00, malformed escapes and climbing paths get 400/404, and the server carries on', async () => {
+  for (const path of ['/%00', '/a%00.txt', '/%zz', '/%', '/..%2f..%2fa.txt', '/%2e%2e/%2e%2e/package.json', '/%c0%af', '/sub/%00/', '/..%5c..%5ca.txt']) {
+    const out = await raw(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`);
+    assert.match(out, /^HTTP\/1\.1 (400|404)/, path);
+    full((h) => rawHeaders(out)[h], path);
+    assert.doesNotMatch(out, /hello/, path); // never the contents of a.txt through a climbing path
+  }
+  assert.equal((await fetch(base + '/a.txt')).status, 200);
+});
+
+// Round R1 (X7): only the Spotify and YouTube players may be framed, and images come from this site (or data:).
+test('the CSP allows only the Spotify and YouTube hosts as frames, and no outside image host', async () => {
+  const csp = (await fetch(base)).headers.get('content-security-policy');
+  const dir = (name) => csp.split(';').map((d) => d.trim().split(/\s+/)).find((d) => d[0] === name)?.slice(1);
+  assert.deepEqual(dir('frame-src'), ['https://open.spotify.com', 'https://www.youtube-nocookie.com']);
+  assert.deepEqual(dir('img-src'), ["'self'", 'data:']); // checked headless at 390 and 1280 on every page and /edit/: no page needs an outside image host
+  assert.deepEqual(dir('default-src'), ["'self'"]);
+});
+
+// Round R1 (X4, X5): a host that sets only RENDER or K_SERVICE counts as production, so a missing SESSION_SECRET turns the edit screen off
+// (503) instead of getting a random secret, and a missing KIT_* warns at start. Run as a child process: PROD is read when the file loads.
+for (const [name, port] of [['RENDER', 8203], ['K_SERVICE', 8204]]) {
+  test(`${name} alone counts as production: edit routes answer 503 and the missing settings are named at start`, async () => {
+    const env = { ...process.env, PORT: String(port), DIST_DIR: dir, DATA_DIR: join(dir, 'data-child'), [name]: '1' };
+    for (const k of ['NODE_ENV', 'WEBSITE_SITE_NAME', 'SESSION_SECRET', 'KIT_API_KEY', 'KIT_FORM_ID', 'DEV_EDITOR', 'TRUST_PROXY', 'RENDER', 'K_SERVICE']) if (k !== name) delete env[k];
+    const child = spawn(process.execPath, ['server.js'], { cwd: join(import.meta.dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    try {
+      await new Promise((res, rej) => { child.stdout.on('data', (d) => /GLucak site on/.test(d) && res()); child.on('exit', () => rej(new Error('the child exited: ' + err))); setTimeout(() => rej(new Error('no start in 10 s')), 10000); });
+      const r = await fetch(`http://127.0.0.1:${port}/edit/login`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } });
+      assert.equal(r.status, 503);
+      assert.match(err, /Edit screen off: set SESSION_SECRET/);
+      assert.match(err, /KIT_API_KEY or KIT_FORM_ID is not set/);
+    } finally { child.kill(); }
+  });
+}

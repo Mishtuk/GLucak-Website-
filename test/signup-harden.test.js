@@ -1,5 +1,6 @@
 // Security round 2026-11-29: the sign-up body stops at its cap (413 / cut / 408 when it stalls), rate limits key an IPv6
 // client on its /64 (IPv4-mapped counts as IPv4), and tools/preview.mjs keeps GITHUB_TOKEN away from the build and the server.
+// Round R1 (X3, X5): the limiter stops recording past its limit, and a Kit failure leaves one log line with the status only.
 // The `<script>` / `' OR 1=1 --` inert check for this form lives in test/signup-http.test.js (not repeated here).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ writeFileSync(join(dir, 'shows.json'), '[]');
 Object.assign(process.env, { DIST_DIR: join(dir, 'dist'), SHOWS_FILE: join(dir, 'shows.json'), RELEASES_FILE: join(dir, 'none.json'), DATA_DIR: join(dir, 'data'), BODY_IDLE_MS: '300' });
 delete process.env.KIT_API_KEY; delete process.env.KIT_FORM_ID; // never reach the real Kit API from a test
 const { server, clientIp, ipKey } = await import('../server.js');
-const { _resetLimits } = await import('../src/lib/signup.js');
+const { _resetLimits, _hitCount, limited, signup } = await import('../src/lib/signup.js');
 let port;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { port = server.address().port; r(); })));
 after(() => server.close());
@@ -106,4 +107,32 @@ test('preview.mjs: GITHUB_TOKEN is taken out of the environment before any child
   assert.ok(!/x-access-token:'\s*\+|@github\.com/.test(src), 'never in the clone / push URL');
   assert.ok(!/console\.\w+\([^)]*TOKEN/.test(src), 'never logged');
   for (const line of src.split('\n').filter((l) => /\bgit (clone|ls-remote)|push -q/.test(l))) assert.match(line, /gitEnv/, `git with the token env: ${line.trim()}`);
+});
+
+test('1000 sign-up checks from one IP keep at most 6 entries, and the limit still lifts when the window ends', () => {
+  _resetLimits();
+  const t = 1e9;
+  for (let i = 0; i < 1000; i++) assert.equal(limited('7.7.7.7', t + i), i >= 5);
+  assert.ok(_hitCount('7.7.7.7') <= 6);
+  assert.equal(limited('7.7.7.7', t + 10 * 60 * 1000 + 5), false); // 10 minutes later the first tries have aged out
+  _resetLimits();
+});
+
+test('a Kit 401 logs one line with the status, never the email or the key, and the fan still gets 503', async () => {
+  _resetLimits();
+  const lines = [];
+  const orig = console.error;
+  console.error = (...a) => lines.push(a.join(' '));
+  try {
+    const key = 'kit-secret-key-1234567890', kitEnv = { KIT_API_KEY: key, KIT_FORM_ID: '311' };
+    const r = await signup({ email: 'fan@example.com' }, { ip: '8.8.8.8', headers: {}, host: 'glucak.com', env: kitEnv, fetchImpl: async () => ({ ok: false, status: 401 }) });
+    assert.deepEqual(r, { status: 503, body: { ok: false } });
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /Kit sign-up failed: 401/);
+    assert.doesNotMatch(lines[0], /fan@example|kit-secret/);
+    lines.length = 0;
+    await signup({ email: 'fan@example.com' }, { ip: '8.8.8.9', headers: {}, host: 'glucak.com', env: kitEnv, fetchImpl: async () => { throw new Error(`boom fan@example.com ${key}`); } });
+    assert.equal(lines.length, 1);
+    assert.doesNotMatch(lines[0], /fan@example|kit-secret|boom/);
+  } finally { console.error = orig; _resetLimits(); }
 });
