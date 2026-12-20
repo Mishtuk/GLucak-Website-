@@ -129,3 +129,13 @@ test('robots.txt and sitemap.xml over HTTP: 200 and the right content-type', asy
   assert.equal(s.status, 200); assert.match(s.headers.get('content-type'), /xml/);
   assert.ok((await s.text()).includes('/music/'));
 });
+
+test('every public page: title is 60 characters or less, description is 80-155 (G8)', () => {
+  for (const f of ['index', 'music/index', 'shows/index', 'videos/index', 'about/index', 'privacy/index', 'shop/index']) {
+    const h = readFileSync(join(DIST, `${f}.html`), 'utf8');
+    const title = h.match(/<title>([^<]*)<\/title>/)[1];
+    const desc = h.match(/<meta name="description" content="([^"]*)"/)[1];
+    assert.ok(title.length <= 60, `${f}: title ${title.length}`);
+    assert.ok(desc.length >= 80 && desc.length <= 155, `${f}: description ${desc.length}`);
+  }
+});

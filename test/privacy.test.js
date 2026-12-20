@@ -8,7 +8,7 @@ const DIST = join(import.meta.dirname, '../dist');
 const html = readFileSync(join(DIST, 'privacy/index.html'), 'utf8');
 
 test('privacy and terms: both parts, Motion notice, date, no email address; footer link text', () => {
-  assert.match(html, /<title>Privacy and terms \| GLucak<\/title>/);
+  assert.match(html, /<title>Privacy and Terms \| GLucak, Horsham Producer-Rapper<\/title>/);
   assert.match(html, /<h2 id="privacy">Privacy Policy<\/h2>/);
   assert.match(html, /<h2 id="terms">Terms of Use<\/h2>/);
   assert.match(html, /<h3 id="intro">1\. Introduction<\/h3>/, 'sections are numbered');

@@ -15,7 +15,7 @@ const meta = (v: Record<string, any>) => [v.place ? `Live at ${v.place}` : v.kin
 const name = (v: Record<string, any>) => curly(v.name ?? v.title);
 const thumb = lead && existsSync(`public/media/videos/${lead.id}-640.webp`) ? `/media/videos/${lead.id}` : null;
 ---
-<Base image="videos" title="Videos | GLucak" current="videos" credits={[C.vladd, C.joseph, C.yt]} description="Watch GLucak: every music video, and Scenic Route live at Crooked Eye.">
+<Base image="videos" title="Videos | GLucak: Music Videos and Live Sets" current="videos" credits={[C.vladd, C.joseph, C.yt]} description="Watch GLucak, producer-rapper and DJ from Horsham, PA: every music video, plus Scenic Route live at Crooked Eye. Raw, faith-based EDM, rap and rock.">
   <section class="band band-vids" aria-labelledby="h-vids">
     <div class="wrap vids">
       <h1 class="spine" id="h-vids"><span class="tab">Videos</span> <span class="phrase phrase-watch">Watch</span></h1>
