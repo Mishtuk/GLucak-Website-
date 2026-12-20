@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PORT = 8391, BASE = `http://127.0.0.1:${PORT}`;
+const PORT = process.env.PERF_PORT || 8391, BASE = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT, SHOP_ENABLED: '1' }, stdio: 'ignore' });
 const profile = mkdtempSync(join(tmpdir(), 'glperf-'));
@@ -30,7 +30,7 @@ const ev = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, aw
 const kind = (t, url) => /font/.test(t) || /woff/.test(url) ? 'fonts' : /image/.test(t) ? 'img' : /css/.test(t) ? 'css' : /javascript/.test(t) ? 'js' : /html/.test(t) ? 'html' : 'other';
 
 const out = {};
-for (const path of ['/', '/music/', '/shows/', '/about/', '/shop/']) {
+for (const path of ['/', '/music/', '/shows/', '/about/', '/shop/', '/videos/', '/privacy/', '/edit/']) {
   const reqs = new Map(); const ls = (m) => {
     if (m.sessionId !== sessionId) return;
     const p = m.params;

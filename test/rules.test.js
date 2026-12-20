@@ -73,7 +73,7 @@ test('28j: the new lines sit where 28j puts them (Home hero, RISE, Shows, About)
     const when = new Date(`${nx.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
     assert.ok(next.includes(`Next: ${nx.title}, ${when}.`) && next.includes('Pre-save<span class="vh">') && !next.includes('btn-solid') && rise.includes('next-rel'));
   }
-  assert.ok(dist('shows/index.html').includes('<p class="shows-intro">Mostly open mics around Horsham and Doylestown, plus a full show at Riverside on Jan 16. Come hear unreleased songs.</p>'));
+  assert.ok(dist('shows/index.html').includes('<p class="shows-intro">Mostly open mics around Horsham and Doylestown, plus full shows now and then. Come hear unreleased songs.</p>'));
   assert.ok(dist('about/index.html').includes('<p>Reforged and ready for the next era'));
 });
 
