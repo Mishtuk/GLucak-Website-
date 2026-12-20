@@ -229,6 +229,7 @@ test('poster art: only the poster li has it, rows never', async () => {
 import { showsLdHtml, icsFor } from '../src/lib/shows.js';
 import { checkShows } from '../src/lib/store.js';
 const NOW = noon('2026-12-01');
+const SITE = 'https://glucak.example';
 const HOST = "<script>x</script>' OR 1=1 --; a,b";
 test('address validation: trim, 120, one line, empty unset, type', () => {
   validateShow(row({ address: '  12 Main St  ' })); validateShow(row({ address: 'a'.repeat(120) })); validateShow(row({ address: '' }));
@@ -247,10 +248,10 @@ test('address: map link on upcoming only, escaped and inert; JSON-LD streetAddre
   const m = showsHtml([row({ address: '12 Main St' })], NOW);
   assert.ok(m.includes('query=V%2C%2012%20Main%20St" rel="noopener">12 Main St</a>'));
   assert.ok(!showsHtml([row()], NOW).includes('maps'));
-  const ld = showsLdHtml([row({ address: '12 Main St' })], NOW);
+  const ld = showsLdHtml([row({ address: '12 Main St' })], SITE, NOW);
   assert.equal(JSON.parse(ld.replace(/^<script[^>]*>|<\/script>$/g, ''))[0].location.address.streetAddress, '12 Main St');
-  assert.ok(!showsLdHtml([row()], NOW).includes('streetAddress'));
-  const hl = showsLdHtml([r], NOW);
+  assert.ok(!showsLdHtml([row()], SITE, NOW).includes('streetAddress'));
+  const hl = showsLdHtml([r], SITE, NOW);
   assert.ok(!hl.slice(1, -9).includes('<script'), 'hostile address cannot close the tag');
 });
 test('.ics LOCATION uses the address, escaped', () => {
@@ -303,4 +304,14 @@ test('28f: the Now line is one ticket stub link; type words under the title; esc
   assert.ok(nowHtml([], noon('2026-11-06'), [{ ...WIA, type: 'single' }]).includes('stub-sub">Single<'));
   const s = nowHtml([row({ date: '2026-12-04', time: '19:00', type: 'open-mic', venue: '<script>x</script>', city: "' OR 1=1 --" })], noon('2026-12-01'), []);
   assert.ok(s.includes('Open mic, 7:00 PM, ‘ OR 1=1 --') && !s.includes('<script>') && s.includes('stub-when">Dec 4<'));
+});
+
+test('JSON-LD events: addressCountry, url #s-<id>, performer @id; no city and no street leaves the row out', () => {
+  const ld = (rows) => JSON.parse(showsLdHtml(rows, SITE, NOW).replace(/^<script[^>]*>|<\/script>$/g, ''));
+  const [e] = ld([row()]);
+  assert.equal(e.location.address.addressCountry, 'US');
+  assert.equal(e.url, `${SITE}/shows/#s-${showId(row())}`);
+  assert.equal(e.performer['@id'], `${SITE}/#artist`);
+  assert.equal(ld([row({ city: undefined, address: '12 Main St' })]).length, 1, 'a street alone is enough');
+  assert.equal(showsLdHtml([row({ city: undefined }), row({ city: '  ', address: ' ' })], SITE, NOW), '');
 });

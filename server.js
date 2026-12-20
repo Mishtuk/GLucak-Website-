@@ -38,6 +38,7 @@ const SITE = env.SITE_FILE || join(ROOT, 'src/data/site.json'); // the shipped b
 const PRODUCTS = env.PRODUCTS_FILE || join(ROOT, 'src/data/products.json'); // the shipped SAMPLE products
 const VIDEOS = env.VIDEOS_FILE || join(ROOT, 'src/data/videos.json'); // the shipped videos (each ticked noFlash, with its sleeve layout and print look)
 const PORT = Number(env.PORT) || 8080;
+const SITE_URL = (env.SITE_URL ?? 'https://glucak.com').replace(/\/$/, ''); // same default as content.js, which the server cannot import
 const PROD = env.NODE_ENV === 'production' || Boolean(env.WEBSITE_SITE_NAME || env.RENDER || env.K_SERVICE); // each host sets its own: App Service WEBSITE_SITE_NAME, Render RENDER, Cloud Run K_SERVICE
 // Gabe's saved shows live here, outside the build; DATA/shows.json wins over the shipped SHOWS file. Same for
 // products.json; uploaded product images live in DATA/uploads.
@@ -117,7 +118,7 @@ function inject(html, path) {
     const line = nowHtml(rows, new Date(), all);
     if (line) html = html.replace(/<!--gl:now-->[\s\S]*?<!--\/gl:now-->/, () => line);
   }
-  if (ld) html = html.replace('<!--gl:shows-ld-->', () => showsLdHtml(rows));
+  if (ld) html = html.replace('<!--gl:shows-ld-->', () => showsLdHtml(rows, SITE_URL));
   return externalize(shows ? html.replace('<!--gl:shows-->', () => showsHtml(rows, new Date(), path === '/' ? { limit: 2, allLink: '/shows/' } : { past: true })) : html);
 }
 

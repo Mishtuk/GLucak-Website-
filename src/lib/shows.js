@@ -133,20 +133,21 @@ export function showsHtml(rows, now = new Date(), { limit = Infinity, past = fal
   return out;
 }
 
-/** MusicEvent JSON-LD <script> for the upcoming shows ('' when none). JSON.stringify, then '<' escaped so no value can close the tag. */
-export function showsLdHtml(rows, now = new Date()) {
+/** MusicEvent JSON-LD <script> for the upcoming shows ('' when none). JSON.stringify, then '<' escaped so no value can close the tag.
+ *  siteUrl comes from the caller (content.js cannot load outside Astro). A row with no city and no street is left out: an empty PostalAddress is invalid. */
+export function showsLdHtml(rows, siteUrl, now = new Date()) {
   const ok = rows.filter((r) => { try { return validateShow(r); } catch { return false; } });
-  const events = splitShows(ok, now).upcoming.map((r) => {
+  const events = splitShows(ok, now).upcoming.filter((r) => r.city?.trim() || r.address?.trim()).map((r) => {
     let startDate = r.date;
     if (r.time) { // the New York offset on that date, e.g. -05:00 or -04:00
       const off = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'longOffset' }).formatToParts(new Date(`${r.date}T${r.time}:00Z`)).find((p) => p.type === 'timeZoneName').value.replace('GMT', '');
       startDate = `${r.date}T${r.time}:00${off || '+00:00'}`;
     }
     const m = (r.city ?? '').match(/^(.+?),\s*([A-Za-z]{2})$/);
-    return { '@context': 'https://schema.org', '@type': 'MusicEvent', name: `GLucak at ${r.venue}`, startDate,
+    return { '@context': 'https://schema.org', '@type': 'MusicEvent', url: `${siteUrl}/shows/#s-${showId(r)}`, name: `GLucak at ${r.venue}`, startDate,
       eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-      location: { '@type': 'Place', name: r.venue, address: { '@type': 'PostalAddress', ...(r.address?.trim() && { streetAddress: r.address.trim() }), ...((m || r.city?.trim()) && { addressLocality: m ? m[1] : r.city.trim() }), ...(m && { addressRegion: m[2].toUpperCase() }) } },
-      performer: { '@type': 'MusicGroup', name: 'GLucak' }, ...(r.type === 'show' && r.link && { offers: { '@type': 'Offer', url: r.link } }) };
+      location: { '@type': 'Place', name: r.venue, address: { '@type': 'PostalAddress', addressCountry: 'US', ...(r.address?.trim() && { streetAddress: r.address.trim() }), ...((m || r.city?.trim()) && { addressLocality: m ? m[1] : r.city.trim() }), ...(m && { addressRegion: m[2].toUpperCase() }) } },
+      performer: { '@type': 'MusicGroup', '@id': `${siteUrl}/#artist`, name: 'GLucak' }, ...(r.type === 'show' && r.link && { offers: { '@type': 'Offer', url: r.link } }) };
   });
   return events.length ? `<script type="application/ld+json">${JSON.stringify(events).replace(/</g, '\\u003c')}</script>` : '';
 }
