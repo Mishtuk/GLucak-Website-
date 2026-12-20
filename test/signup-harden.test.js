@@ -1,5 +1,5 @@
 // Security round 2026-11-29: the sign-up body stops at its cap (413 / cut / 408 when it stalls), rate limits key an IPv6
-// client on its /64 (IPv4-mapped counts as IPv4), and tools/preview.mjs keeps GITHUB_TOKEN away from the build and the server.
+// client on its /64 (IPv4-mapped counts as IPv4), and the preview build never sees GITHUB_TOKEN (only tools/publish-preview.mjs does, for git).
 // Round R1 (X3, X5): the limiter stops recording past its limit, and a Kit failure leaves one log line with the status only.
 // The `<script>` / `' OR 1=1 --` inert check for this form lives in test/signup-http.test.js (not repeated here).
 import { test, before, after } from 'node:test';
@@ -98,12 +98,10 @@ test('sign-up limit: one /64 shares a bucket, another /64 does not, IPv4 is stil
   } finally { delete process.env.TRUST_PROXY; _resetLimits(); }
 });
 
-test('preview.mjs: GITHUB_TOKEN is taken out of the environment before any child runs, and only git gets it', () => {
-  const src = readFileSync(new URL('../tools/preview.mjs', import.meta.url), 'utf8');
-  const del = src.indexOf('delete process.env.GITHUB_TOKEN');
-  assert.ok(del > 0, 'the token is deleted from process.env');
-  assert.equal(src.match(/process\.env\.GITHUB_TOKEN/g).length, 2, 'read once, deleted once, never read again');
-  assert.ok(del < src.indexOf("sh('npm run build')") && del < src.indexOf("spawn(process.execPath"), 'deleted before the build and the server');
+test('GITHUB_TOKEN never reaches the preview build, and in the publish script only git gets it', () => {
+  assert.doesNotMatch(readFileSync(new URL('../tools/preview.mjs', import.meta.url), 'utf8'), /GITHUB_TOKEN/, 'the build and the server run without the token');
+  const src = readFileSync(new URL('../tools/publish-preview.mjs', import.meta.url), 'utf8');
+  assert.equal(src.match(/process\.env\.GITHUB_TOKEN/g).length, 1, 'read once');
   assert.ok(!/x-access-token:'\s*\+|@github\.com/.test(src), 'never in the clone / push URL');
   assert.ok(!/console\.\w+\([^)]*TOKEN/.test(src), 'never logged');
   for (const line of src.split('\n').filter((l) => /\bgit (clone|ls-remote)|push -q/.test(l))) assert.match(line, /gitEnv/, `git with the token env: ${line.trim()}`);

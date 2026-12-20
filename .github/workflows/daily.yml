@@ -1,4 +1,6 @@
 # Daily: test the site, then republish the preview (past shows drop off, the Now line moves) to gh-pages.
+# Two jobs on purpose: build runs npm ci, the tests and the preview build (all dependency code) with a read-only token;
+# publish holds the write token but only checks out, downloads the built preview and pushes it, so no dependency code runs next to the token.
 name: daily
 on:
   schedule:
@@ -10,13 +12,12 @@ concurrency:
   group: daily
   cancel-in-progress: false
 jobs:
-  daily:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # the preview push to gh-pages uses the job token
+      contents: read
     steps:
-      # the publish step pushes with GITHUB_TOKEN from env (tools/preview.mjs), so the checkout need not keep credentials
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -26,12 +27,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: node tools/preview.mjs --publish
+      - run: node tools/preview.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: preview
+          path: .preview
+          include-hidden-files: true # .nojekyll is a dot file; without it GitHub Pages would run Jekyll over the site
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the push to gh-pages uses the job token
+    steps:
+      # tools/publish-preview.mjs pushes with GITHUB_TOKEN from env, so the checkout need not keep credentials
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: preview
+          path: .preview
+      - run: node tools/publish-preview.mjs # Node built-ins and git only
         env:
           GITHUB_TOKEN: ${{ github.token }}
   # Rebuild the live host after the daily tests pass. Inert until the owner adds the RENDER_DEPLOY_HOOK repo secret.
   deploy:
-    needs: daily
+    needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
