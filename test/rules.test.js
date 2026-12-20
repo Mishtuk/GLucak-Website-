@@ -66,7 +66,13 @@ test('28j: the new lines sit where 28j puts them (Home hero, RISE, Shows, About)
   assert.ok(home.indexOf('<p class="sound">EDM, rap and rock. Raw lyrics, real faith, high energy.</p>') > home.indexOf('class="now"'));
   const rise = home.slice(home.indexOf('class="v2-rel"'), home.indexOf('class="quote'));
   const next = home.match(/<p class="next-rel">[^]*?<\/p>/)?.[0] ?? '';
-  assert.ok(next.includes('Next: Welcome Home, Dec 18.') && next.includes('Pre-save<span class="vh">') && !next.includes('btn-solid') && rise.includes('next-rel'));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const nx = JSON.parse(read('src/data/releases.json')).filter((r) => r.title !== 'IDENTITY' && r.date > today).sort((a, b) => a.date.localeCompare(b.date))[0]; // IDENTITY has its own block, not the Next line
+  if (!nx) assert.equal(next, '', 'nothing coming: no Next line');
+  else {
+    const when = new Date(`${nx.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    assert.ok(next.includes(`Next: ${nx.title}, ${when}.`) && next.includes('Pre-save<span class="vh">') && !next.includes('btn-solid') && rise.includes('next-rel'));
+  }
   assert.ok(dist('shows/index.html').includes('<p class="shows-intro">Mostly open mics around Horsham and Doylestown, plus a full show at Riverside on Jan 16. Come hear unreleased songs.</p>'));
   assert.ok(dist('about/index.html').includes('<p>Reforged and ready for the next era'));
 });
