@@ -115,7 +115,7 @@ test('folder redirect Location never starts with //', async () => {
   assert.equal(ok.headers.get('location'), '/shows/');
 });
 
-test('failed sign-ins and lockouts log one escaped line, never the password', async () => {
+test('failed sign-ins and lockouts log one line per IP per window, never the password or the typed name', async () => {
   const lines = [], warn = console.warn;
   console.warn = (...a) => lines.push(a.join(' '));
   try {
@@ -125,9 +125,8 @@ test('failed sign-ins and lockouts log one escaped line, never the password', as
     for (let i = 0; i < 6; i++) codes.push((await post()).status);
     assert.deepEqual([codes[0], codes[5]], [401, 429]);
   } finally { console.warn = warn; }
-  assert.equal(lines.length, 6);
-  assert.match(lines[0], /^\d{4}-\d\d-\d\dT[\d:.]+Z sign-in wrong: (::ffff:)?127\.0\.0\.1 "a\\nb\\"c"$/);
-  assert.match(lines[5], / sign-in locked: /);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^\d{4}-\d\d-\d\dT[\d:.]+Z sign-in wrong: (::ffff:)?127\.0\.0\.1 \(other name, 5 chars\)$/);
   assert.ok(!lines.join('\n').includes('hunter2'));
 });
 

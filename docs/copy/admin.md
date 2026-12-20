@@ -29,7 +29,7 @@ Place for a change: the string lives where noted. "Client" = `edit.js` or `edit/
 | Button | Sign in | **Sign in** (keep) | 7 |
 | Working | Signing in… | **Signing in…** (keep) | 11 |
 | Wrong name or password (Server) | That name and password don't match. Check them and try again. | **keep** | 61 |
-| Lockout (Server) | Too many tries. Wait 15 minutes, then try again. | **keep** | 48 |
+| Lockout (Server) | Too many tries. Wait up to an hour, then try again. | **keep** | 51 |
 | Could not reach the server | That didn't go through. Try again. | **keep** | 34 |
 | Page load, no connection | Can't reach the site. Check your connection and reload. | **keep** | 56 |
 | Not switched on (Server) | The edit screen is not set up yet. | **The edit screen isn't switched on yet. Tell the person who runs the site.** | 76 |

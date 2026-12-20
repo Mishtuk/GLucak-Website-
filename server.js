@@ -236,10 +236,14 @@ function redirect(req, res, location, extra = {}) {
   res.end();
 }
 
-// One line per failed sign-in or lockout. JSON.stringify escapes quotes and newlines in the name; the password is never passed in.
-const warnLogin = (why, ip, username) => console.warn(new Date().toISOString(), `sign-in ${why}:`, ip, JSON.stringify(username));
+// One line per IP per 15 minutes, so a flood of refusals can't flood the log. A name that isn't an editor may be a password typed
+// into the wrong box, so only its length is logged.
+const warnLogin = (why, ip, username) => {
+  if (!allow(`log:${ip}`, 1, 15 * 60e3)) return;
+  console.warn(new Date().toISOString(), `sign-in ${why}:`, ip, EDITORS.has(username) ? username : `(other name, ${username.length} chars)`);
+};
 const WRONG = "That name and password don’t match. Check them and try again.";
-const LOCKED = 'Too many tries. Wait 15 minutes, then try again.';
+const LOCKED = 'Too many tries. Wait up to an hour, then try again.'; // a name locked from everywhere waits an hour (USER_LOCK)
 const STALE = () => 'This was saved from another screen or tab, so yours didn’t save. Your changes are kept.'; // Amendment 5: the same sentence the page shows
 const NOT_IMAGE = "That file isn’t a photo we can use. Try a JPG, PNG or WebP.";
 
@@ -419,6 +423,8 @@ async function handleEdit(req, res, url) {
     if (!allow(`upload:${who}`, 30, 10 * 60e3) || !allow(`upload-ip:${clientIp(req)}`, 30, 10 * 60e3)) {
       return json(429, { error: 'slow_down', message: 'Too many uploads. Wait a few minutes, then try again.' });
     }
+    // Uploads are never deleted and the disk is 1 GB, so a day's total is capped too.
+    if (!allow(`upload-day:${who}`, 100, 864e5)) return json(429, { error: 'daily_limit', message: 'That is 100 photos today. Try again tomorrow.' });
     const buf = await readBody(req, MAX_BYTES);
     if (!buf) return json(413, { error: 'too_big', message: 'That photo is over 5 MB. Pick a smaller one.' });
     let out;

@@ -17,7 +17,7 @@ You stay signed in for 7 days on that phone or computer. Press **Sign out** at t
 
 **If it says "That name and password don't match. Check them and try again."** Look at the spelling and capital letters and try again.
 
-**If it says "Too many tries. Wait 15 minutes, then try again."** The page locked itself after a few wrong tries. That keeps strangers out. Wait 15 minutes and try once, carefully. Still locked out or forgot the password? Message me (see the end) and I will send a new one. Don't keep trying.
+**If it says "Too many tries. Wait up to an hour, then try again."** The page locked itself after a few wrong tries. That keeps strangers out. Wait up to an hour and try once, carefully. Still locked out or forgot the password? Message me (see the end) and I will send a new one. Don't keep trying.
 
 ## 1a. Today card
 

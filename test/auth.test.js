@@ -2,7 +2,7 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allow, checkLogin, cookieHeader, hashPassword, locked, parseEditors, passwordProblem, readCookie, recordFailure, clearFailures,
+import { _limitKeys, _resetLimits, allow, checkLogin, cookieHeader, hashPassword, locked, parseEditors, passwordProblem, readCookie, recordFailure, clearFailures,
   sameOrigin, signSession, verifyPassword, verifySession, COOKIE, LOCK, USER_LOCK } from '../src/lib/auth.js';
 
 const SECRET = 'x'.repeat(40);
@@ -111,4 +111,17 @@ test('old two-part hashes still verify; new s2 hashes verify; wrong and malforme
   const v = signSession('b', Date.now() + 864e5, SECRET, fresh);
   assert.equal(verifySession(v, SECRET, m), 'b', 'sessions work on s2 hashes');
   assert.equal(await checkLogin(m, 'a', 'old password here'), 'a');
+});
+
+test('sweep: a login:all call (60 s) keeps live 15-minute and 24-hour buckets and drops stale keys (each key by its own window)', () => {
+  _resetLimits();
+  for (let i = 0; i < 5001; i++) allow(`stale:${i}`, 1, 60e3, NOW);
+  for (let i = 0; i < 10; i++) allow('ip:1.2.3.4', 10, 15 * 60e3, NOW + 1000);
+  for (let i = 0; i < 100; i++) allow('upload-day:gabe', 100, 864e5, NOW + 1000);
+  const later = NOW + 5 * 60e3; // stale keys are over a minute old; the ip bucket is 5 minutes into 15, the day bucket 5 minutes into 24 hours
+  assert.ok(allow('login:all', 30, 60e3, later)); // size is over 5000, so this sweeps
+  assert.equal(_limitKeys(), 3, 'only the two live buckets and login:all are left');
+  assert.ok(!allow('ip:1.2.3.4', 10, 15 * 60e3, later), 'the live 15-minute bucket still refuses');
+  assert.ok(!allow('upload-day:gabe', 100, 864e5, later), 'the live day bucket still refuses');
+  _resetLimits();
 });

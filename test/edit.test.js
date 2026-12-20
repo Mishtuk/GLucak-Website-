@@ -1,10 +1,10 @@
 // Gabe's edit screen over real HTTP: sign-in, Origin check, 401s, saving, validation, injection, size cap, atomic write.
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hashPassword } from '../src/lib/auth.js';
+import { hashPassword, _resetLimits } from '../src/lib/auth.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'gl-edit-'));
 const data = join(dir, 'data');
@@ -126,7 +126,7 @@ test('lockout: 5 wrong passwords lock that name for 15 minutes, even with the ri
   for (let i = 0; i < 5; i++) assert.equal((await signIn('gabe', `wrong guess ${i}`)).status, 401);
   const r = await signIn('gabe', 'gabes long password');
   assert.equal(r.status, 429);
-  assert.match((await r.json()).message, /Wait 15 minutes/);
+  assert.match((await r.json()).message, /Wait up to an hour/);
   // the lock is per name + IP: a stranger's bad guesses don't lock Gabe out from his own IP
   const other = await proxied('203.0.113.7', (h) => post('/edit/login', { username: 'gabe', password: 'gabes long password' }, h));
   assert.equal(other.status, 200, 'same name, other IP');
@@ -233,4 +233,44 @@ test('28i: IDENTITY and Bio fields have the caps the server enforces, Save butto
   assert.match(page, /id="i-link" type="url"[^>]*maxlength="300"/);
   for (const t of ['Save IDENTITY', 'Save bio']) assert.ok(page.includes(`>${t}<`), t);
   assert.ok(js.includes("api('/edit/api/site', { version: siteVersion, site: SITE_PART[kind]() })") && js.includes('siteVersion = b.version'));
+});
+
+// ---- R2 (X9, X10, X12): honest lock message, no typed name in the log, daily upload cap ----
+test('R2: the lock message says "up to an hour" in the server, the edit page script, the guide and the copy list', () => {
+  const say = /Too many tries\. Wait up to an hour, then try again\./;
+  for (const f of ['server.js', 'public/js/edit.js', 'docs/guide/gabe-guide.md', 'docs/copy/admin.md']) assert.match(src(f), say, f);
+  assert.doesNotMatch(src('server.js') + src('public/js/edit.js'), /Wait 15 minutes/);
+});
+
+test('R2: a password typed into Name is never logged, and 100 refusals from one IP write one line', async () => {
+  _resetLimits();
+  const lines = [], warn = console.warn;
+  console.warn = (...a) => lines.push(a.join(' '));
+  try {
+    const secret = 'my<script>secret' + "' OR 1=1 --";
+    const first = await post('/edit/login', { username: secret, password: 'x' });
+    assert.equal(first.status, 401);
+    for (let i = 0; i < 100; i++) await post('/edit/login', { username: `nobody${i}`, password: 'x' });
+  } finally { console.warn = warn; }
+  assert.equal(lines.length, 1, 'one line for the window');
+  assert.match(lines[0], /\(other name, 27 chars\)/);
+  assert.ok(!lines[0].includes('secret') && !lines[0].includes('script'));
+  _resetLimits();
+});
+
+test('R2: the 101st upload in a day is 429 with a plain message; 1-100 are not', async () => {
+  _resetLimits();
+  assert.equal((await signIn('alex', 'alexs long password')).status, 200);
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    let status = [];
+    for (let i = 0; i < 101; i++) {
+      if (i && i % 30 === 0) mock.timers.tick(11 * 60e3); // the 10-minute caps (30 each) reset; the day cap must not
+      const r = await fetch(`${base}/edit/api/upload`, { method: 'POST', headers: { origin, cookie, 'content-type': 'image/webp' }, body: 'not a photo' });
+      status.push(r.status);
+      if (i === 100) assert.equal((await r.json()).message, 'That is 100 photos today. Try again tomorrow.');
+    }
+    assert.ok(status.slice(0, 100).every((s) => s === 400), 'the first 100 get past the cap (then fail as not a photo)');
+    assert.equal(status[100], 429);
+  } finally { mock.timers.reset(); _resetLimits(); }
 });
