@@ -517,3 +517,12 @@ Desktop uses even numbers, Laptop odd. Format: number, date, question, ruling, w
   (approximating build.mjs's ffmpeg filters), written to `public/media/sleeves`-equivalent under DATA_DIR. History lives in
   `DATA_DIR/history/<kind>/` (built in A2; D125's path wording superseded).
 - **Why:** keeps the Nov 18 Records look exactly while letting Gabe add videos without a designer.
+
+## D120 (Desktop boss, 2026-12-20, owner's request "back end: Google search, mainly back-end security, a plan for a safe admin sign-in, check the pages", reversible): Back-end round R1-R8
+- **Ruling:** rate limits sweep each key by its own window (no global floor, so rotating IPv6 /64s cannot grow the map for a day).
+  A stranger can still lock the edit screen for up to an hour: fix only the message now (honest "up to an hour"); the real fix is
+  putting the edit screen behind Cloudflare Access on its own host, which waits for the owner's yes. At launch glucak.com stays
+  DNS-only (checklist.md proxy rule holds); only a future `studio` host would be proxied, and it trusts CF-Connecting-IP only after
+  the Access token verifies. The Home film is not re-encoded in this round (owner taste); it is skipped on Save-Data and 2g/3g.
+  New titles and descriptions (R6) wait for the owner's OK before the push.
+- **Why:** the audit found no critical or high issue; these close the medium/low ones without a host, money or new dependencies.
