@@ -29,7 +29,7 @@ Set these on the host. Leave out any that say "leave unset".
 | `SHOP_ENABLED` | leave **unset** at launch (`1` turns the shop on) | `1` adds Shop to the nav, phone bar and footer. Read per request, so flipping it needs a restart, not a rebuild. |
 | `NODE_ENV` | `production` | Production mode (also on if `WEBSITE_SITE_NAME` is set, as Azure does). Render does not set it for Node by default (**unverified**), so set it. |
 | `PORT` | leave unset on Render (it supplies one) | Port the server listens on; default 8080. |
-| `SITE` / `SITE_URL` | leave unset | Build-time canonical site, default `https://glucak.com`. Only set to preview on another address (for a staging build). |
+| `SITE` / `SITE_URL` | leave unset | Canonical site, default `https://glucak.com`: read at build time (canonical, og:url, Home JSON-LD) and by server.js at run time (show JSON-LD url and @id), so set it in both or neither. Only set to preview on another address (for a staging build). |
 | `DEV_EDITOR` | **must NOT be set** | A localhost-only login bypass. It is ignored in production, but keep it out. |
 | `SHOWS_FILE`, `PRODUCTS_FILE`, `RELEASES_FILE`, `DIST_DIR` | leave unset | Path overrides for tests and tools. |
 

@@ -84,6 +84,7 @@ export const passwordProblem = (pw) => (typeof pw !== 'string' || pw.length < 12
 // ---------- Rate limit and lockout ----------
 // ponytail: in memory, resets on restart; fine for one server process and a couple of editors.
 const hits = new Map(); // key -> { w: that key's own window, t: try times }
+let swept = 0;
 /** True if `key` has used fewer than `max` tries in the last `windowMs` (and records this try). */
 export function allow(key, max, windowMs, now = Date.now()) {
   const recent = (hits.get(key)?.t ?? []).filter((t) => t > now - windowMs);
@@ -91,7 +92,8 @@ export function allow(key, max, windowMs, now = Date.now()) {
   if (recent.length >= max) return false;
   recent.push(now);
   // Each key is swept by its own window: a 60 s caller must not drop a live 15-minute or 24-hour bucket.
-  if (hits.size > 5000) for (const [k, v] of hits) if (v.t.at(-1) <= now - v.w) hits.delete(k);
+  // At most once a minute: a full sweep on every call let a flood of fresh keys stall the one process.
+  if (hits.size > 5000 && now - swept > 60e3) { swept = now; for (const [k, v] of hits) if (v.t.at(-1) <= now - v.w) hits.delete(k); }
   return true;
 }
 
@@ -109,7 +111,7 @@ export function recordFailure(key, now = Date.now(), lock = LOCK) {
   if (fails.size > 5000) for (const [k, v] of fails) if (v.until <= now && now - v.first > USER_LOCK.ms) fails.delete(k);
 }
 export const clearFailures = (key) => fails.delete(key);
-export const _resetLimits = () => { hits.clear(); fails.clear(); }; // tests only
+export const _resetLimits = () => { hits.clear(); fails.clear(); swept = 0; }; // tests only
 export const _limitKeys = () => hits.size; // tests only
 
 /** Writes must come from our own pages: the Origin header must be present and name this host. */

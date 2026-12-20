@@ -425,7 +425,7 @@ async function handleEdit(req, res, url) {
       return json(429, { error: 'slow_down', message: 'Too many uploads. Wait a few minutes, then try again.' });
     }
     // Uploads are never deleted and the disk is 1 GB, so a day's total is capped too.
-    if (!allow(`upload-day:${who}`, 100, 864e5)) return json(429, { error: 'daily_limit', message: 'That is 100 photos today. Try again tomorrow.' });
+    if (!allow(`upload-day:${who}`, 100, 864e5)) return json(429, { error: 'daily_limit', message: 'That is 100 uploads in a day. Try again tomorrow.' });
     const buf = await readBody(req, MAX_BYTES);
     if (!buf) return json(413, { error: 'too_big', message: 'That photo is over 5 MB. Pick a smaller one.' });
     let out;
@@ -451,6 +451,8 @@ function fail(req, res, e) {
   res.end(json ? '{"ok":false}' : 'Something went wrong.');
 }
 
+// A client leaving mid-film is normal; anything else (file gone, EMFILE) should reach the log.
+const filmErr = (e) => { if (e && e.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(new Date().toISOString(), 'film stream failed:', e.code ?? e.message); };
 function handle(req, res) {
   let url;
   try { url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`); } catch { // a junk Host header ('a b', '[')
@@ -510,10 +512,10 @@ function handle(req, res) {
       const size = st.size, a = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]), b = m[1] === '' || m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
       if (a > b || a >= size) { res.writeHead(416, { ...baseHeaders(req), 'Content-Range': `bytes */${size}` }); return res.end(); }
       res.writeHead(206, { ...baseHeaders(req), ...cache, 'Content-Type': type, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 });
-      return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file, { start: a, end: b }), res, () => {}); // pipeline closes the file when the client leaves (plain stream piping leaked one handle per aborted request)
+      return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file, { start: a, end: b }), res, filmErr); // pipeline closes the file when the client leaves (plain stream piping leaked one handle per aborted request)
     }
     res.writeHead(200, { ...baseHeaders(req), ...cache, 'Content-Type': type, 'Content-Length': st.size });
-    return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file), res, () => {}); // streamed, not read whole into memory
+    return req.method === 'HEAD' ? res.end() : pipeline(createReadStream(file), res, filmErr); // streamed, not read whole into memory
   }
   send(req, res, 200, type, readFileSync(file), cache);
 }

@@ -268,7 +268,7 @@ test('R2: the 101st upload in a day is 429 with a plain message; 1-100 are not',
       if (i && i % 30 === 0) mock.timers.tick(11 * 60e3); // the 10-minute caps (30 each) reset; the day cap must not
       const r = await fetch(`${base}/edit/api/upload`, { method: 'POST', headers: { origin, cookie, 'content-type': 'image/webp' }, body: 'not a photo' });
       status.push(r.status);
-      if (i === 100) assert.equal((await r.json()).message, 'That is 100 photos today. Try again tomorrow.');
+      if (i === 100) assert.equal((await r.json()).message, 'That is 100 uploads in a day. Try again tomorrow.');
     }
     assert.ok(status.slice(0, 100).every((s) => s === 400), 'the first 100 get past the cap (then fail as not a photo)');
     assert.equal(status[100], 429);

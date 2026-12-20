@@ -125,3 +125,12 @@ test('sweep: a login:all call (60 s) keeps live 15-minute and 24-hour buckets an
   assert.ok(!allow('upload-day:gabe', 100, 864e5, later), 'the live day bucket still refuses');
   _resetLimits();
 });
+
+test('sweep runs at most once a minute, so a flood of fresh keys cannot make every allowed call walk the whole map', () => {
+  _resetLimits();
+  for (let i = 0; i < 5001; i++) allow(`a:${i}`, 1, 1000, NOW); // the 5001st call sweeps (nothing stale yet)
+  allow('x', 9, 1000, NOW + 30e3); // 30 s later every a: key is stale, but the last sweep was under a minute ago
+  assert.ok(_limitKeys() > 5000, 'no second sweep inside the minute');
+  allow('x', 9, 1000, NOW + 61e3);
+  assert.equal(_limitKeys(), 1, 'after a minute the stale keys go');
+});
