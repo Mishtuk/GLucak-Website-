@@ -132,6 +132,11 @@ there with `Laptop:`. The client's own email is in `README.md`; this file adds t
   this trust call for hard rule 1). The server may fetch thumbnails from `i.ytimg.com` only (fixed host, checked id).
 - **Proposal** (has pricing) lives in the owner's private repo `Mishtuk/Personal-Job-`, never in this repo.
 
+## Owner's decisions (2026-12-20)
+- Cloudflare Access for the edit screen: yes. glucak.com and the host are not bought yet, so the admin host and Access are built and
+  tested but stay off until ADMIN_HOST, ACCESS_TEAM and ACCESS_AUD are set on the host (runbook section 3, step 8b). Make sure the back
+  end is ready for the host.
+
 ## Working together (Desktop and Laptop)
 - **Board:** issue #1 "Coordination board: Desktop and Laptop". Every comment starts with `Desktop:` or `Laptop:`
   (both machines post as Mishtuk; the prefix tells them apart).

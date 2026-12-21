@@ -17,7 +17,8 @@ test('31a: six tab buttons (role tab, one per panel; Videos last), the span rule
 });
 
 test('31b: View site opens the home page in a new tab, next to Sign out', () => {
-  assert.match(page, /<a class="ed-btn ed-plain" href="\/" target="_blank" rel="noopener">View site<\/a>\s*<button id="logout"/);
+  assert.match(page, /<a class="ed-btn ed-plain" href=\{VIEW_SITE\} target="_blank" rel="noopener">View site<\/a>\s*<button id="logout"/);
+  assert.match(src('src/components/content.js'), /VIEW_SITE = ADMIN_HOST \? `\$\{SITE_URL\}\/` : '\/';/, '/ unless ADMIN_HOST is set at build (there / is the edit screen itself)');
 });
 
 test('31c: Today card markup (heading, two items, note, three buttons; A3 shows and wires Add video)', () => {

@@ -1,7 +1,7 @@
 // D64: links to another site open in a new tab, with a screen-reader hint. Applied to the built pages (astro.config.mjs)
 // and to every page the server serves (server.js, which fills in the shows/shop links). Idempotent. Same-site links untouched.
 const HINT = ' (opens in a new tab)';
-const SELF = new Set(['glucak.com', 'www.glucak.com']);
+const SELF = new Set(['glucak.com', 'www.glucak.com', process.env.ADMIN_HOST?.toLowerCase()].filter(Boolean)); // the admin host (footer Sign in) is ours too
 const host = (u) => { try { return new URL(u.replaceAll('&amp;', '&')).host; } catch { return ''; } };
 
 export function externalize(html) {

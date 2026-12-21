@@ -38,6 +38,11 @@ export const CREDIT_FOR = [
   [/a-print-|b-print-/, PHOTO_CREDITS.kealey],
 ];
 export const SITE_URL = (import.meta.env.SITE_URL ?? 'https://glucak.com').replace(/\/$/, '');
+// ADMIN_HOST at build (studio.glucak.com, the edit screen's own address; server.js reads it at run time): the footer Sign in goes there and
+// the edit page's View site comes back to SITE_URL, since / on the admin host is the edit screen. Unset (dev, tests, Pages preview): /edit/ and /.
+const ADMIN_HOST = import.meta.env.ADMIN_HOST;
+export const SIGN_IN = ADMIN_HOST ? `https://${ADMIN_HOST}/` : '/edit/';
+export const VIEW_SITE = ADMIN_HOST ? `${SITE_URL}/` : '/';
 export const SPOTIFY_EMBED = 'https://open.spotify.com/embed/playlist/0D45boIc9xWAdDjz1uTDRo?theme=0';
 export const SPOTIFY_PLAYLIST = 'https://open.spotify.com/playlist/0D45boIc9xWAdDjz1uTDRo';
 export const GO = 'https://wingsmusic.lnk.to/370407-Go';

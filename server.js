@@ -6,13 +6,16 @@
 // GET /edit/api/history/<kind> and POST /edit/api/history/<kind>/<id> for the last 10 saves of a tab (src/lib/history.js). Node 22+ built-ins, plus sharp for uploads.
 // A3: /edit/api/videos (src/lib/videos.js); the Records block and Now showing are filled per visit at the <!--gl:records--> markers, and a new video's
 // sleeve is made from YouTube's thumbnail (fixed host i.ytimg.com, src/lib/sleeve.js) into DATA_DIR/sleeves, served at /media/sleeves/.
+// Sign-in walls, each off until its env var is set (owner, 2026-12-20): ADMIN_HOST (e.g. studio.glucak.com) gives the edit screen its own
+// address, where / goes to /edit/ and other pages go to SITE_URL; on every other host /edit/* is the normal 404. ACCESS_TEAM + ACCESS_AUD:
+// Cloudflare Access's signed token is checked first (src/lib/access.js) on every admin-host request but GET /, a redirect, or on every /edit/* one without ADMIN_HOST.
 // Over the kit size limit on purpose: the whole request path reads top to bottom in one file; split it after launch.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { isIPv4, isIPv6 } from 'node:net';
 import { pipeline } from 'node:stream';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
 import { etDay, icsById, nowHtml, showsHtml, showsLdHtml } from './src/lib/shows.js';
 import { MAX_FILE, TOO_BIG, backupBytes } from './src/lib/backup.js';
@@ -28,6 +31,7 @@ import { saveStill } from './src/lib/sleeve.js';
 import { describeChange } from './src/lib/changes.js';
 import { externalize } from './src/lib/ext.js';
 import { MAX_BYTES, TYPES as IMAGE_TYPES, UPLOAD_NAME, toWebp } from './src/lib/upload.js';
+import { verifyAccess } from './src/lib/access.js';
 
 const ROOT = import.meta.dirname;
 const env = process.env;
@@ -45,7 +49,7 @@ const PROD = env.NODE_ENV === 'production' || Boolean(env.WEBSITE_SITE_NAME || e
 const DATA = env.DATA_DIR || join(ROOT, '.data');
 const UPLOADS = join(DATA, 'uploads');
 const SLEEVES = join(DATA, 'sleeves'); // record sleeves made for the videos Gabe adds; the shipped ones are in dist/media/sleeves
-export const hooks = { fetch: (...a) => fetch(...a) }; // the thumbnail fetch; tests swap it so nothing leaves the machine
+export const hooks = { fetch: (...a) => fetch(...a) }; // the thumbnail and Access certs fetches; tests swap it so nothing leaves the machine
 const shopOn = () => env.SHOP_ENABLED === '1'; // read per request; the owner flips it with a restart, no rebuild
 const EDITORS = parseEditors(env.EDITOR_USERS);
 const SIGNOUTS = readSignouts(DATA); // name -> last sign-out ms; ends that editor's older cookies on every device
@@ -55,6 +59,21 @@ if (!SECRET) console.error('Edit screen off: set SESSION_SECRET (32+ characters)
 if (PROD && !env.DATA_DIR) console.error('WARNING: DATA_DIR is not set; the saved shows and uploads live inside the app and are lost on redeploy. Set it to the persistent disk path.');
 if (PROD && env.TRUST_PROXY !== '1') console.error('WARNING: TRUST_PROXY is not 1; behind the host proxy, rate limits see one IP and cookies/HSTS may not see HTTPS. Set TRUST_PROXY=1.');
 if (PROD && !(env.KIT_API_KEY && /^\d+$/.test(env.KIT_FORM_ID ?? ''))) console.error('WARNING: KIT_API_KEY or KIT_FORM_ID is not set; the email sign-up answers 503 until both are.');
+// The admin host and Cloudflare Access (header comment). A bad or half-set value turns the edit screen off (503), never on wider.
+const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const ADMIN_ENV = String(env.ADMIN_HOST ?? '').toLowerCase().replace(/\.$/, '');
+const SITE_HOST = (URL.parse(SITE_URL)?.hostname ?? '').toLowerCase().replace(/^www\./, '');
+const SAME = ADMIN_ENV !== '' && [SITE_HOST, `www.${SITE_HOST}`].includes(ADMIN_ENV); // the public site as the admin host would loop or lock out every visitor
+const ADMIN = !SAME && ADMIN_ENV.length <= 253 && ADMIN_ENV.split('.').every((l) => LABEL.test(l)) ? ADMIN_ENV : ''; // '' = no admin host
+const TEAM = String(env.ACCESS_TEAM ?? '').toLowerCase(), AUD = String(env.ACCESS_AUD ?? '').toLowerCase();
+const EDIT_OFF = SAME ? "ADMIN_HOST must be its own address, not the public site's"
+  : ADMIN_ENV && !ADMIN ? 'ADMIN_HOST must be a plain host name, like studio.glucak.com'
+  : Boolean(TEAM) !== Boolean(AUD) ? 'set both ACCESS_TEAM and ACCESS_AUD, or neither'
+  : TEAM && !(LABEL.test(TEAM) && /^[0-9a-f]{64}$/.test(AUD)) ? 'ACCESS_TEAM must be the team name only (myteam for myteam.cloudflareaccess.com) and ACCESS_AUD the 64-character AUD tag' : '';
+if (EDIT_OFF) console.error(`Edit screen off: ${EDIT_OFF}.`);
+const ACCESS = TEAM && !EDIT_OFF ? { team: TEAM, aud: AUD } : null;
+if (PROD && ADMIN && !TEAM && !AUD) console.error('WARNING: ADMIN_HOST is set without ACCESS_TEAM and ACCESS_AUD; the admin host has no Cloudflare check, so anyone who finds it reaches the sign-in.');
+if (PROD && (TEAM || AUD) && env.TRUST_PROXY !== '1') console.error('WARNING: ACCESS_TEAM/ACCESS_AUD are set but TRUST_PROXY is not 1; behind Cloudflare and the host proxy, cookies/HSTS may not see HTTPS. Set TRUST_PROXY=1.');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml',
@@ -304,22 +323,24 @@ async function addStills(body, who, ip) {
   if (missing().length) body.message = 'Saved. We couldn’t get YouTube’s picture, so it shows with a plain card for now.';
 }
 
-async function handleEdit(req, res, url) {
+async function handleEdit(req, res, url, admin) {
   const p = url.pathname;
   const json = (status, body, extra = {}) => {
     if (req.timedOut && status === 413) { status = 408; body = { error: 'timeout', message: 'The upload stalled. Try again.' }; extra = { ...extra, Connection: 'close' }; }
     req.resume(); // drain any unread body
     send(req, res, status, 'application/json', Buffer.from(JSON.stringify(body)), { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...extra });
   };
-  if (!SECRET) return json(503, { error: 'off', message: "The edit screen isn’t switched on yet. Tell the person who runs the site." });
+  if (!SECRET || EDIT_OFF) return json(503, { error: 'off', message: "The edit screen isn’t switched on yet. Tell the person who runs the site." });
   // Look-around mode (owner 2026-11-24): EDIT_READONLY=1 lets an editor sign in and open every tab, but no save, upload or
   // go-back writes anything. Read per request, so a restart without it turns saving back on.
   if (env.EDIT_READONLY === '1' && req.method !== 'GET' && req.method !== 'HEAD' && p !== '/edit/login' && p !== '/edit/logout') {
     const message = 'Look-around mode: nothing is saved right now.';
     return json(403, { error: 'readonly', message, errors: [{ message }] });
   }
-  // belt and braces over SameSite=Strict: a browser that says the GET came from another site gets nothing
-  if (req.method === 'GET' && p.startsWith('/edit/api/') && req.headers['sec-fetch-site'] === 'cross-site') return json(403, { error: 'origin', message: "That didn’t go through. Try again." });
+  // belt and braces over SameSite=Strict: a browser that says the GET came from another site gets nothing. On the admin host a sibling
+  // (glucak.com is the same "site" as studio.glucak.com, so SameSite lets the cookie through) gets nothing either.
+  const from = req.headers['sec-fetch-site'];
+  if (req.method === 'GET' && p.startsWith('/edit/api/') && (from === 'cross-site' || (admin && from === 'same-site'))) return json(403, { error: 'origin', message: "That didn’t go through. Try again." });
   const kind = p.match(/^\/edit\/api\/(shows|site|products|releases|videos)$/)?.[1], list = LISTS[kind];
   if (req.method === 'GET' && list) {
     const who = editor(req, url);
@@ -453,21 +474,51 @@ function fail(req, res, e) {
 
 // A client leaving mid-film is normal; anything else (file gone, EMFILE) should reach the log.
 const filmErr = (e) => { if (e && e.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(new Date().toISOString(), 'film stream failed:', e.code ?? e.message); };
+const notAllowed = (req, res) => { res.writeHead(405, { ...baseHeaders(req), Allow: 'GET, HEAD' }); res.end(); };
+/** The request's host name: lower case, no port, no trailing dot. Only ever compared with ADMIN, never put in a reply. */
+const hostOf = (req) => String(req.headers.host ?? '').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '');
+const EDIT_DIR = join(DIST, 'edit');
+/** /edit, /edit/..., or any other spelling the static branch would resolve into dist/edit (/%65dit/, /x/..%2fedit/). */
+function editPath(pathname) {
+  if (/^\/edit(\/|$)/.test(pathname)) return true;
+  try {
+    const d = decodeURIComponent(pathname);
+    if (d.includes(':')) return true; // NTFS stream names (/edit::$INDEX_ALLOCATION/) open dist\edit on Windows; no dist file has a colon
+    const r = relative(EDIT_DIR, normalize(join(DIST, d))); return !(r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r));
+  } catch { return false; }
+}
+
 function handle(req, res) {
   let url;
   try { url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`); } catch { // a junk Host header ('a b', '[')
     res.writeHead(400, { ...baseHeaders(req), Connection: 'close' });
     return res.end();
   }
+  const admin = ADMIN !== '' && hostOf(req) === ADMIN, editReq = editPath(url.pathname);
+  if (admin) res.setHeader('X-Robots-Tag', 'noindex'); // on every admin-host reply, whichever branch writes it
+  // With an admin host, the edit screen is not on any other host (glucak.com, www, *.onrender.com): answer like any unknown address
+  if (ADMIN && !admin && editReq) return req.method === 'GET' || req.method === 'HEAD' ? notFound(req, res) : notAllowed(req, res);
+  // The admin host's front door is the edit screen. Before Access: the host's health check may come with this Host and no token (3xx is healthy)
+  if (admin && url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) return redirect(req, res, '/edit/');
+  // Cloudflare Access first: before any body is read, any scrypt, any rate-limit or lockout count. Failure is a plain 403.
+  if (ACCESS && (admin || (!ADMIN && editReq))) {
+    return verifyAccess(req.headers['cf-access-jwt-assertion'], { ...ACCESS, fetchImpl: hooks.fetch })
+      .then((ok) => (ok ? route(req, res, url, admin, editReq) : send(req, res, 403, TYPES['.txt'], Buffer.from('Forbidden'), { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' })))
+      .catch((e) => fail(req, res, e));
+  }
+  route(req, res, url, admin, editReq);
+}
+
+function route(req, res, url, admin, editReq) {
   if (req.method === 'POST' && url.pathname === '/api/signup') return handleSignup(req, res);
-  if (['/edit/login', '/edit/logout'].includes(url.pathname) || url.pathname.startsWith('/edit/api/')) {
-    return handleEdit(req, res, url).catch((e) => {
+  if (['/edit/login', '/edit/logout'].includes(url.pathname) || url.pathname.startsWith('/edit/api/') || (EDIT_OFF && editReq)) {
+    return handleEdit(req, res, url, admin).catch((e) => {
       const code = errorCode(); // the same 6 characters go to the reply (he sends them to us) and to the log line, so we can find the failure
       console.error(new Date().toISOString(), `edit failed [${code}]:`, req.method, e?.name, e?.code ?? '', String(e?.message ?? '').slice(0, 160));
       if (!res.headersSent) { res.writeHead(500, { ...baseHeaders(req), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ error: 'server', code })); }
     });
   }
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { ...baseHeaders(req), Allow: 'GET, HEAD' }); return res.end(); }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return notAllowed(req, res);
   const ics = url.pathname.match(/^\/shows\/([a-z0-9-]+)\.ics$/); // Add to calendar: an upcoming show by id (showId in src/lib/shows.js)
   if (ics) {
     let text = null;
@@ -496,6 +547,8 @@ function handle(req, res) {
   if (!st?.isFile()) return notFound(req, res);
   const type = p === '/speculation-rules.json' ? 'application/speculationrules+json' : TYPES[extname(file)] ?? 'application/octet-stream'; // Chrome ignores the rules under any other type
   if (type.startsWith('text/html')) {
+    // Any other page on the admin host goes to the public site (View site, See it on the site); SITE_URL, never the request's Host
+    if (admin && !editReq) { res.writeHead(301, { ...baseHeaders(req), Location: `${SITE_URL}${url.pathname}${url.search}` }); return res.end(); }
     let html = readFileSync(file, 'utf8');
     try { html = inject(html, p); } catch (e) { console.error('inject failed, serving the static page', e.message); }
     const edit = p.startsWith('/edit/') ? { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
@@ -503,7 +556,7 @@ function handle(req, res) {
     return send(req, res, 200, type, Buffer.from(html), { 'Cache-Control': 'no-cache', ...(p.startsWith('/edit/') ? {} : SPEC), ...edit });
   }
   const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`; // weak: the body may be gzipped per request
-  const cache = { 'Cache-Control': p.startsWith('/_astro/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', ETag: etag };
+  const cache = { 'Cache-Control': p.startsWith('/_astro/') ? 'public, max-age=31536000, immutable' : admin ? 'no-cache' : 'public, max-age=86400', ETag: etag }; // admin: edit.js has no version in its URL, so a deploy reaches Gabe at once
   if ((req.headers['if-none-match'] ?? '').split(',').some((t) => t.trim() === etag)) { res.writeHead(304, { ...baseHeaders(req), ...cache }); return res.end(); }
   if (type === 'video/mp4') { // the Home film: Safari plays video only with byte ranges. One range (bytes=a-b, a-, -n); anything else gets the whole file.
     cache['Accept-Ranges'] = 'bytes';

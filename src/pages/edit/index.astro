@@ -2,7 +2,7 @@
 // Gabe's edit screen (Shows | Releases | IDENTITY | Bio | Products | Videos tabs). A static shell: public/js/edit.js signs in and builds the lists from
 // /edit/api/shows, /edit/api/releases, /edit/api/products and /edit/api/videos with createElement + textContent/value only. Not linked from the site; noindex.
 import '../../styles/global.css';
-import { era } from '../../components/content.js';
+import { VIEW_SITE, era } from '../../components/content.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -39,7 +39,7 @@ const eraCss = Object.entries(era.colors).filter(([, v]) => HEX.test(v)).map(([k
       <section id="editor" hidden>
         <div class="ed-side">
         <div class="ed-who"><span id="who"></span>
-          <span class="ed-who-btns"><a class="ed-btn ed-plain" href="/" target="_blank" rel="noopener">View site</a>
+          <span class="ed-who-btns"><a class="ed-btn ed-plain" href={VIEW_SITE} target="_blank" rel="noopener">View site</a>
           <button id="logout" class="ed-btn ed-plain" type="button">Sign out</button></span></div>
         <div id="out-ask" class="ed-ask" role="alert" hidden><p id="out-q">Not saved yet. Sign out anyway?</p>
           <p class="ed-ask-btns"><button id="out-yes" class="ed-btn" type="button">Sign out</button> <button id="out-no" class="ed-btn" type="button">Stay</button></p></div>

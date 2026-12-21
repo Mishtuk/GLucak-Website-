@@ -27,9 +27,12 @@ Set these on the host. Leave out any that say "leave unset".
 | `KIT_API_KEY` | from Kit (Settings > Developer / API) | Server-side sign-up to Kit API v4 (sent as `X-Kit-Api-Key`). Never in the browser or the repo. |
 | `KIT_FORM_ID` | the number of the one Kit Form | The form new subscribers are added to. |
 | `SHOP_ENABLED` | leave **unset** at launch (`1` turns the shop on) | `1` adds Shop to the nav, phone bar and footer. Read per request, so flipping it needs a restart, not a rebuild. |
-| `NODE_ENV` | `production` | Production mode (also on if `WEBSITE_SITE_NAME` is set, as Azure does). Render does not set it for Node by default (**unverified**), so set it. |
+| `NODE_ENV` | `production` | Production mode (also on if `WEBSITE_SITE_NAME` is set, as Azure does). Render sets it at run time for Node services; setting it yourself is harmless. |
 | `PORT` | leave unset on Render (it supplies one) | Port the server listens on; default 8080. |
 | `SITE` / `SITE_URL` | leave unset | Canonical site, default `https://glucak.com`: read at build time (canonical, og:url, Home JSON-LD) and by server.js at run time (show JSON-LD url and @id), so set it in both or neither. Only set to preview on another address (for a staging build). |
+| `ADMIN_HOST` | leave **unset** until the domain, the host and Cloudflare Access are set up (section 3, step 8b); then `studio.glucak.com` | The edit screen's own address. Not a secret. Set it at **build and run time** (both or neither): the build points the footer Sign in at `https://<ADMIN_HOST>/`, and the server answers on it: `/` opens `/edit/`, other pages go to `SITE_URL`, every reply is noindex. On every other host (glucak.com, www, `*.onrender.com`) `/edit/` is then the normal 404. A value that is not a plain host name (no `https://`, port or path) turns the edit screen off (503, log line "Edit screen off"). Unset: `/edit/` on every host, as before. |
+| `ACCESS_TEAM` | the Zero Trust team name: `myteam` for `myteam.cloudflareaccess.com` | With `ACCESS_AUD`: every request to the admin host except GET/HEAD of `/`, which only redirects to `/edit/` so the host's health check stays healthy (every `/edit/` request if `ADMIN_HOST` is unset) needs a valid Cloudflare Access token, which the server checks itself (`src/lib/access.js`) before anything else; without one it answers a plain 403. Not a secret. From Zero Trust settings, the team domain (**unverified** menu path). Set both or neither: one alone, or a malformed value, turns the edit screen off (503, "Edit screen off"). In production the server warns if `ADMIN_HOST` is set without these, or these without `TRUST_PROXY=1`. Set them only together with `ADMIN_HOST`. Without it the check runs on glucak.com/edit/, which is not behind Cloudflare (DNS-only), so every /edit/ request is a 403. |
+| `ACCESS_AUD` | the Access application's AUD tag (64 hex characters) | Which Access application the token must be for. Not a secret. From the studio application's overview, "Application Audience (AUD) Tag" (**unverified** label). |
 | `DEV_EDITOR` | **must NOT be set** | A localhost-only login bypass. It is ignored in production, but keep it out. |
 | `SHOWS_FILE`, `PRODUCTS_FILE`, `RELEASES_FILE`, `DIST_DIR` | leave unset | Path overrides for tests and tools. |
 
@@ -57,12 +60,19 @@ Free web services sleep and cannot have a disk, so use a paid one.
 1. Create a Render account (in Gabe's name, owner as a team member where roles exist). Connect the GitHub repo `Mishtuk/GLucak-Website-`.
 2. New > **Web Service**. Runtime Node. Region near New York. Instance type **Starter**. **One instance only.**
 3. Build command: `npm ci && npm run build`. Start command: `node server.js`.
-4. Node version: the repo's `engines` asks for >= 22.23.4 (Astro 7.4.12). If Render picks a lower one, set the `NODE_VERSION` env var to `22.23.4` or newer (a 22.x or 24.x release) (**verify** the current setting name in Render's docs).
+4. Node version: Render reads `.node-version` (24). Change that file, not `NODE_VERSION`, to move Node. (The `engines` range >= 22.23.4 alone would give the newest Node, a major nobody tested; CI tests the 22 floor.)
 5. Add a **Disk**: 1 GB, mount path `/var/data`. Set `DATA_DIR=/var/data`. (Adding a disk disables zero-downtime deploys: expect a few seconds down per deploy.)
 6. Add the env vars from section 2.
 6b. Auto-rebuild: in Render, Settings > Deploy Hook, copy the URL. In GitHub (repo Settings > Secrets and variables > Actions) add a repository secret named **`RENDER_DEPLOY_HOOK`** with that URL. The `deploy` job in `.github/workflows/daily.yml` then POSTs it after each daily test pass; with no secret it prints "skipping" and does nothing.
 7. Health check path: `/`. First deploy; open the `*.onrender.com` URL and run the smoke test (section 7) there before touching DNS.
 8. Custom domain: Settings > Custom Domains > add `glucak.com` and `www.glucak.com`. Render shows the DNS targets and issues free TLS once DNS verifies. Use the exact values it shows in section 4.
+8b. **Admin address and Access: switch them on in this order**, after the domain and the host (until then `ADMIN_HOST`, `ACCESS_TEAM` and `ACCESS_AUD` stay unset):
+    1. Add `studio.glucak.com` as a custom domain on the **same** web service (one instance, same disk). Apex, www and studio make three custom domains; check the plan allows that (**unverified**).
+    2. Add the `studio` CNAME at Cloudflare **DNS-only** (grey, section 4) and wait until Render shows its certificate issued.
+    3. Create the Access application for `studio.glucak.com` (checklist section 3), then turn the `studio` record's proxy on (orange). SSL/TLS mode **Full (strict)**.
+    4. Set `ADMIN_HOST`, `ACCESS_TEAM` and `ACCESS_AUD` **together** (section 2) and redeploy, so the build and the server both see them (Render env vars reach the build, **unverified**). Access on a record that is still grey is a 403 for every studio request: Cloudflare adds its token only on proxied records.
+    5. Ship in the same deploy: the Privacy page naming Cloudflare (2.3, section 4, and its `CF_Authorization` cookie next to `gl_edit` in 6.3; the owner gives the words) and `docs/guide/gabe-guide.md` section 1 (the new address and the Cloudflare step). Send Gabe the new address: his old `/edit/` bookmark is now the 404 page.
+    6. Run the admin-host checks in section 7. First, view source on glucak.com: the footer Sign in must be `https://studio.glucak.com/` (proves the build saw `ADMIN_HOST`; if not, Clear build cache & deploy).
 9. **Deploy hook**: done in 6b (the URL is a secret; it lives only in the GitHub secret `RENDER_DEPLOY_HOOK`).
 10. **Daily rebuild** (needed so the IDENTITY days-to-go and release flips update): the `deploy` job in `.github/workflows/daily.yml` (6b) POSTs the hook after the 09:00 UTC tests pass. Do not add a second rebuild workflow. Run `daily` once by hand (`workflow_dispatch`) before launch and check Render's Events log; a deploy takes a minute or two with a few seconds down.
 11. Logs: Render dashboard > Logs. Snapshots: Render snapshots the disk every 24 h and keeps 7 days; a restore from a snapshot wipes later changes. **Treat this as a convenience, not the backup** (section 10).
@@ -79,6 +89,7 @@ Registrar and DNS at Cloudflare is the recommendation (free DNS, fast changes). 
 |---|---|---|---|
 | A or ALIAS/CNAME-flattened | `glucak.com` (apex) | the host's target (Render shows an A record or CNAME; Cloudflare flattens a CNAME at the apex) | If the host allows only A records at the apex, make `www` the canonical and redirect the apex to it. |
 | CNAME | `www` | the host's target (Render: `<service>.onrender.com`) | Both names must land on one canonical address over HTTPS. |
+| CNAME | `studio` (the admin host) | the host's target (Render: `<service>.onrender.com`) | Add it DNS-only (grey). Turn the proxy on (orange) for this record only, and only after the host shows its certificate issued; Cloudflare Access works only on proxied records (**unverified**). SSL/TLS mode **Full (strict)**. The apex and `www` stay DNS-only. |
 | MX | `glucak.com` | Cloudflare Email Routing records (or the paid mailbox provider's) | Added by turning Email Routing on. Forwarding only; it cannot send. |
 | TXT (SPF) | `glucak.com` | one record only, e.g. `v=spf1 include:<kit-or-mail-provider> ... ~all` | **Only one SPF record may exist.** Merge senders into it. Use the include values Kit and the mailbox provider give you. |
 | CNAME/TXT (DKIM) | as given | the DKIM records Kit and the mailbox provider give you | Needed for Kit to send from the domain. Verify the exact steps in Kit's help on the day (not read). |
@@ -112,7 +123,7 @@ Check mail with a test send to a Gmail and an Outlook inbox; in Gmail use "Show 
 - [ ] `/robots.txt` and `/sitemap.xml` exist; the sitemap lists no `/shop/`.
 - [ ] View source of Home: canonical is `https://glucak.com/...`, share image 1200x630, no stray `localhost`.
 - [ ] **404 status:** open `/no-such-page/`. The page reads "That page isn't here. The music is." **and** the HTTP status is 404 (`curl -I https://glucak.com/no-such-page/` shows `404`). It sends `X-Robots-Tag: noindex`.
-- [ ] **`/edit/` sign-in:** open `/edit/`, sign in as `gabe` (his password). A wrong password is refused and, after several tries, rate limited. Signed out `/edit/api/shows` answers not signed in.
+- [ ] **`/edit/` sign-in:** open `/edit/` (once `ADMIN_HOST` is set: `https://studio.glucak.com/`), sign in as `gabe` (his password). A wrong password is refused and, after several tries, rate limited. Signed out `/edit/api/shows` answers not signed in.
 - [ ] **A test show:** add a show dated in the future (venue "TEST"), see it on `/shows/` and Home without a rebuild, then delete it. Past shows drop off by themselves.
 - [ ] **The `.ics`:** on an upcoming show tap Add to calendar (`/shows/<id>.ics`): it downloads `glucak-<id>.ics` as `text/calendar` and opens in the calendar on iPhone and Android. A past or unknown id returns 404.
 - [ ] **Sign-up with Kit:** on Home use the sign-up form with a real address you own: the page says to check the inbox, the confirmation email arrives (not in spam), clicking it makes the subscriber active in Kit. Then try a duplicate and a bad address. The honeypot field stays empty. If it fails, check `KIT_API_KEY`, `KIT_FORM_ID` and the host logs; the single-add endpoint path in `src/lib/signup.js` may need the by-id form (see the checklist).
@@ -121,6 +132,14 @@ Check mail with a test send to a Gmail and an Outlook inbox; in Gmail use "Show 
 - [ ] Uptime monitor green (**after host decision**).
 - [ ] `tools/check-site.mjs` (the kit's checker) run with `--live` on `https://glucak.com/` exits 0.
 - [ ] Cloudflare > Security > Events (if the proxy is on): no challenge or block for Googlebot. Search Console URL Inspection > Test live URL (section 11) is the proof.
+- [ ] **Client IP (on the `*.onrender.com` URL, before DNS and before `ADMIN_HOST`):** from a phone on mobile data, make one wrong sign-in at `/edit/`, then find the Render log line `sign-in wrong: <ip>`. It must be the phone's own public IP (or its /64). If it is any other address, stop: `clientIp` in `server.js` needs a hop count before launch.
+- [ ] **Admin host and Access (once `ADMIN_HOST`, `ACCESS_TEAM` and `ACCESS_AUD` are set).** Write what you saw in `HANDOFF.md`.
+  - View source on glucak.com: the footer Sign in is `https://studio.glucak.com/` (proves the build saw `ADMIN_HOST`; if not, Clear build cache & deploy).
+  - In a private window `https://studio.glucak.com/` shows Cloudflare's sign-in page; an email that is not on the list is refused.
+  - `curl -si -H "Host: studio.glucak.com" https://<service>.onrender.com/edit/api/shows` gives `403` with `x-robots-tag: noindex`, `cache-control: no-store` and the body `Forbidden` (the server's own refusal: the host's own address skips Cloudflare). Any other status or headers means the host's edge answered first: still no edit screen, but the server's check was not tested; then try `curl -si --connect-to studio.glucak.com:443:<service>.onrender.com:443 https://studio.glucak.com/edit/api/shows` (the right TLS name, straight to the host). Same with a junk header added: `-H "Cf-Access-Jwt-Assertion: x"`.
+  - `curl -sI https://glucak.com/edit/` gives `404`, and the page is the normal 404 page.
+  - Gabe on his own phone: the Access sign-in (Google, or the emailed code), then his name and password, add a test show, see it on glucak.com, delete it, sign out. His sign-in getting through also proves the server reads Cloudflare's real token (`iss`, `aud`, `exp`): the code was tested only with a local key.
+  - Break-glass rehearsed once (section 8, step 6), then everything put back and this list run again.
 
 ## 8. Rollback
 Pick the smallest fix first.
@@ -129,7 +148,8 @@ Pick the smallest fix first.
 3. **Wrong DNS or certificate trouble:** put the old DNS values back (kept from section 5, step 4). Cheap with the 300 s TTL.
 4. **Damaged or lost data:** restore from the off-server backup (section 9). Render's 7-day disk snapshot is a second chance, not the first.
 5. **Host down:** check the host's status page, redeploy the last good build, then restore from backup if the disk is gone. While it is down visitors see an error and Kit sign-ups are lost (the form posts to our server); keep a Kit-hosted form link for Gabe's Instagram bio as a fallback.
-6. Write down what happened in `HANDOFF.md`.
+6. **Break-glass: Access broken, or nobody can get past it.** In the host, unset `ACCESS_AUD` and `ACCESS_TEAM` (both: one alone keeps the edit screen off), and `ADMIN_HOST` too if the studio address itself is the problem; restart. In Cloudflare DNS set the `studio` record to DNS-only (grey). Sign in with the name and password only: at `https://studio.glucak.com/`, or at `https://glucak.com/edit/` if `ADMIN_HOST` was unset. When Access is fixed, put the variables back, orange-cloud `studio` again, restart, and run the admin-host checks in section 7. (If the server cannot fetch Cloudflare's keys, it answers 403 and tries again at most every 5 minutes; wait 5 minutes before break-glass.)
+7. Write down what happened in `HANDOFF.md`.
 
 ## 9. Restore from a backup (`tools/backup.mjs`)
 Run on the server's shell (Render: the web service's Shell tab), with the same env as the app, so `DATA_DIR` is the disk. Needs a shell on the box; on Render the shell is **verify**.
@@ -150,6 +170,7 @@ Run on the server's shell (Render: the web service's Shell tab), with the same e
 - **Off-server backup (after host decision):** weekly (and before any big change), `node tools/backup.mjs export`, or Gabe's download from `/edit/`, copied to a place the owner and Gabe can both read. Host snapshots are not enough (7 days, host-local, a restore wipes later changes). A scheduled job to automate this is a Coder item.
 - **Daily rebuild:** the GitHub Actions workflow in section 3, step 10. Check it ran after launch; if it fails the site still serves, but days-to-go and release flips go stale.
 - **Rotate secrets:** `SESSION_SECRET` yearly or on a lost laptop; `EDITOR_USERS` when Gabe changes his password; `KIT_API_KEY` in Kit if it ever shows up in a screenshot or chat. Update the host env var and restart.
+- **Access upkeep (once it is on):** to end someone's Access session (a lost phone), revoke it in Zero Trust for that user or for the studio application (**unverified** menu path), and also end their edit session: Sign out on any device (it ends that editor's sessions everywhere), or a new hash in `EDITOR_USERS`. To remove someone, take their email out of the application's Allow policy, then revoke their sessions (removing the email may not end a session already open, **unverified**), and remove their entry from `EDITOR_USERS`.
 - **Renewals** in the owner's calendar: domain, host card, Kit.
 - **Logs (after host decision):** the host's log view. The code must not log emails or hashes; if you see either, treat it as a bug and tell the Desktop.
 

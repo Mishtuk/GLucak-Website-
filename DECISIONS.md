@@ -526,3 +526,14 @@ Desktop uses even numbers, Laptop odd. Format: number, date, question, ruling, w
   the Access token verifies. The Home film is not re-encoded in this round (owner taste); it is skipped on Save-Data and 2g/3g.
   New titles and descriptions (R6) wait for the owner's OK before the push.
 - **Why:** the audit found no critical or high issue; these close the medium/low ones without a host, money or new dependencies.
+
+## D122 (Desktop, 2026-12-20, owner: Cloudflare Access yes, domain and host not bought yet, reversible): Access build B1-B3
+- **Ruling:** the admin host (`ADMIN_HOST`) and the origin check of Cloudflare Access's token (`ACCESS_TEAM` + `ACCESS_AUD`) are built and
+  tested, and stay off until those env vars are set (runbook section 3, step 8b). This supersedes D120's CF-Connecting-IP clause: the
+  studio host keeps the last X-Forwarded-For hop, which is a Cloudflare address; only Access-checked editors reach it, so it does no harm.
+  Deviations from the plan: View site goes to SITE_URL; ext.js SELF includes ADMIN_HOST; same-site is refused on /edit/api/* GETs only;
+  EDIT_OFF gives the JSON 503 on the /edit/ page. Review fixes: the admin host's `/` (GET/HEAD) answers its 303 before the Access check,
+  so the host's health check (which may carry the studio Host and no token) stays healthy; an ADMIN_HOST equal to the public site's host
+  turns the edit screen off instead of looping or locking out the public site.
+- **Why:** the owner said yes to Access but nothing can be switched on before glucak.com and the host exist; unset, the site behaves
+  exactly as before.
