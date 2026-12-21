@@ -20,7 +20,7 @@ function boot({ connection, motion = 'on', reduce = false, readyState = 'loading
     navigator: { connection }, localStorage: { getItem: () => null, setItem() {} },
     addEventListener: (t, f) => { if (t === 'load') loads.push(f); },
     requestAnimationFrame: (f) => frames.push(f), IntersectionObserver: class { observe() {} }, ResizeObserver: class { observe() {} },
-    location: { search: '' }, getComputedStyle: () => ({ getPropertyValue: () => '' }), innerWidth: 390,
+    location: { search: '' }, getComputedStyle: () => ({ getPropertyValue: () => '' }), innerWidth: 390, innerHeight: 844,
   };
   win.window = win;
   runInNewContext(src, win);

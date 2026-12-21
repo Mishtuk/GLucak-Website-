@@ -312,7 +312,7 @@ img.duo { filter: url('#duo'); }
 
 .slogan { margin-top: 0.5rem; display: block; }
 .slogan .sl { display: block; }
-.sl-1 { font-size: calc(100cqi / var(--w-sl1)); }
+.sl-1 { font-size: calc(100cqi / var(--w-sl1)); padding-bottom: 0.2em; } /* room for the commas that hang below line 1 (padding, so it does not collapse) */
 .sl-2 { font-size: calc(100cqi / var(--w-sl2)); margin-top: 0.3rem; }
 
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-l); align-items: center; margin-top: var(--space-m); } /* WCAG 1.4.4: wraps when big text leaves no room */
@@ -1120,8 +1120,9 @@ html[data-header='solid'] .site-header { background: var(--bg) var(--texture) !i
 /* IDENTITY art beside the countdown. */
 .v2-identity { display: grid; container-type: inline-size; grid-template-columns: 26% minmax(0, 1fr); gap: var(--space-m); align-items: center; }
 .v2-identity > * { min-width: 0; }
-/* Big text: under 20rem the art goes above the countdown (at 200% the IDENTITY word was wider than its 74% column). */
-@container (width < 20rem) { .v2-identity { grid-template-columns: minmax(0, 1fr); } .v2-identity .v2-photo { max-width: 50%; } .v2-identity .identity { overflow-wrap: anywhere; } .v2-identity .btn { max-width: 100%; white-space: normal; text-align: center; } }
+/* Phones up to ~412px and big text: under 24rem the art goes above the countdown (the IDENTITY word was wider than its 74% column).
+   A container cannot restyle its own grid, so its children span both columns instead. */
+@container (width < 24rem) { .v2-identity > * { grid-column: 1 / -1; } .v2-identity .v2-photo { max-width: 50%; } .v2-identity .identity { overflow-wrap: anywhere; } .v2-identity .btn { max-width: 100%; white-space: normal; text-align: center; } }
 @media (min-width: 900px) { @container (width < 26rem) { .v2-identity { grid-template-columns: minmax(0, 1fr); } .v2-identity .v2-photo { max-width: 50%; } .v2-identity .identity { overflow-wrap: anywhere; } .v2-identity .btn { max-width: 100%; white-space: normal; text-align: center; } } } /* beside a 12rem art the column is tighter */
 
 @media (min-width: 900px) {
