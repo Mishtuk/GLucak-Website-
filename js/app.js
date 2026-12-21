@@ -38,7 +38,14 @@
   }
   function runFilm(on) {
     if (!film) return;
-    if (on) { if (!film.dataset.stopped) film.play().catch(() => {}); return; }
+    if (on) {
+      // Save-Data or a 2g/3g link: the film is never requested. Otherwise it waits for the page load (the still is in it) plus a frame, so it never competes with the still.
+      const c = navigator.connection;
+      if (film.dataset.stopped || (c && (c.saveData || /(^|-)[23]g$/.test(c.effectiveType)))) return;
+      const painted = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => addEventListener('load', r, { once: true }));
+      painted.then(() => requestAnimationFrame(() => { if (motionOn() && !film.dataset.stopped) film.play().catch(() => {}); }));
+      return;
+    }
     film.pause(); film.closest('.hero').classList.remove('film-on'); if (filmBtn) filmBtn.hidden = true;
   }
   function showMotion() {

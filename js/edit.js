@@ -1053,6 +1053,6 @@
   }
   login.hidden = true; // until we know whether this browser is signed in
   const err = new URLSearchParams(location.search).get('login'); // set by the no-JS form fallback
-  if (err) say(loginMsg, err === 'locked' ? 'Too many tries. Wait 15 minutes, then try again.' : "That name and password don’t match. Check them and try again.", 'error');
+  if (err) say(loginMsg, err === 'locked' ? 'Too many tries. Wait up to an hour, then try again.' : "That name and password don’t match. Check them and try again.", 'error');
   load();
 })();
