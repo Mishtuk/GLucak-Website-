@@ -276,7 +276,7 @@
   /* Pinned galleries (owner 2026-11-18, HScroll.astro). Motion on: the strip sticks and scrolling down slides it sideways, coupled to
      the scroll (nothing moves on its own). Motion off / reduced / unsupported: a plain swipe row. Run by showMotion() and on resize. */
   function layoutHs() {
-    const on = motionOn();
+    const on = motionOn() && innerHeight >= 500; // shortcut: short (landscape phone) screens get the plain swipe row; tune the 500 if a pinned row fits lower
     document.querySelectorAll('[data-hs]').forEach((s) => {
       const row = s.dataset.hs === 'row'; // the Videos records: the pin is the band's wrap, and the row scrolls itself
       const pin = row ? s.firstElementChild : s.querySelector('.hs-pin'), track = row ? s.querySelector('.records') : s.querySelector('.hs-track');
